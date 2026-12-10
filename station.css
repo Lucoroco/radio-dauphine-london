@@ -19,3 +19,5 @@ main>h1{font-size:clamp(32px,5vw,56px);margin:0 0 20px}.season,.count{font-size:
 .line-icon{width:28px;height:28px;vertical-align:middle}.division-grid summary .line-icon{margin-right:9px;color:var(--blue)}.program .line-icon{width:32px;height:32px}.division-grid details[open] ul{animation:list-in .22s ease-out}@keyframes list-in{from{opacity:0;transform:translateY(-4px)}}
 @media(min-width:820px){#membership .duo{grid-template-columns:1fr}#membership .members{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#membership .teams{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}}
 @media(prefers-reduced-motion:reduce){.division-grid details[open] ul{animation:none}}
+.group-photo{margin:24px auto;max-width:760px}.group-photo img{display:block;width:100%;height:auto;border-radius:14px}.group-photo figcaption{font-size:14px;margin-top:6px}.record img{width:110px}.grid h3 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
+@media(max-width:890px){.mast-inner nav{display:none}.mast .brand{margin-right:auto}}

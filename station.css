@@ -21,3 +21,18 @@ main>h1{font-size:clamp(32px,5vw,56px);margin:0 0 20px}.season,.count{font-size:
 @media(prefers-reduced-motion:reduce){.division-grid details[open] ul{animation:none}}
 .group-photo{margin:24px auto;max-width:760px}.group-photo img{display:block;width:100%;height:auto;border-radius:14px}.group-photo figcaption{font-size:14px;margin-top:6px}.record img{width:110px}.grid h3 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
 @media(max-width:890px){.mast-inner nav{display:none}.mast .brand{margin-right:auto}}
+
+/* Suppress the browser's coloured flash on mouse and touch activation.
+   Keep a visible outline for keyboard navigation. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Preserve the menu pulse without the blue flash. */
+@keyframes ring {
+  from { box-shadow: 0 0 0 0 rgba(110, 124, 144, .22); }
+  to { box-shadow: 0 0 0 13px transparent; }
+}

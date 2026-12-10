@@ -1,0 +1,21 @@
+:root{--ink:#0f1b47;--blue:#173ad1;--line:#dbe3ef}
+body{font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--ink)}
+header.mast{position:sticky;top:0;z-index:20;display:block;background:white;border-bottom:1px solid var(--line);padding:0}
+.mast-inner{max-width:1180px;margin:auto;padding:0 20px;height:72px;display:flex;align-items:center;gap:20px}
+.mast .brand img,.rdl-overlay .brand img{width:135px;height:52px;object-fit:contain}
+.mast-inner nav{margin-left:auto;display:flex;gap:20px}.mast-inner nav a{font:600 15px/1.4 inherit;color:var(--ink);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}.mast-inner nav a:is(:hover,[aria-current]){color:var(--blue);border-color:currentColor}
+.mast-inner>a[target]{background:var(--blue);color:white;padding:9px 16px;border-radius:24px;font-weight:700;text-decoration:none}.mast .rdl-switch{margin:0}
+.rdl-overlay{overflow-x:clip}.rdl-overlay nav .brand{border:0}.rdl-overlay nav a[target]{font-size:18px}
+.station-footer{background:var(--ink);color:white;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:32px max(20px,calc((100vw - 1140px)/2));flex-wrap:wrap}.station-footer p{margin:5px 0;color:#d3dff7}.station-footer a{color:white;text-decoration:none}.station-footer nav{display:flex;flex-wrap:wrap;gap:14px}.station-footer a:hover{text-decoration:underline}
+main>h1{font-size:clamp(32px,5vw,56px);margin:0 0 20px}.season,.count{font-size:13px;color:var(--blue);font-weight:700}.count{display:inline-block;border-radius:20px;background:#edf2fc;padding:2px 9px}
+.division-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.division-grid details{margin:0;border:1px solid var(--line);border-radius:14px;padding:16px}.division-grid summary{cursor:pointer}.division-grid details[open]{border-color:#849aea}.hosts{list-style:none;padding:0}.hosts li{padding:10px 2px;border-bottom:1px solid var(--line)}.hosts em{color:#53637c}
+.portraits article{display:flex;flex-direction:column}.portraits .contacts{margin-top:auto}.portraits .contacts a{min-width:44px;min-height:44px}.portraits article p{color:#294a9d}
+.program .cover{min-height:104px}.program,.portraits article{transition:transform .2s ease}.series>span{display:block;font-size:23px;margin-bottom:8px}.numbers{display:flex;justify-content:space-around;gap:12px;padding:18px 8px;border-bottom:1px solid var(--line)}.numbers a{color:var(--ink);text-decoration:none}.numbers strong{font-size:24px;color:var(--blue)}
+.hero .hero-logo{max-height:145px;object-fit:contain}.hero h1{font-size:clamp(29px,4vw,54px);line-height:1.05;letter-spacing:-.04em;margin:12px 0;color:white}.membership p,.team p{font-size:14px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.program:hover,.portraits article:hover{transform:translateY(-3px)}}
+@media(max-width:740px){.mast-inner{height:60px;gap:10px;padding:0 16px}.mast-inner nav{display:none}.mast .brand{margin-right:auto}.mast .brand img{width:112px;height:46px}.division-grid{grid-template-columns:1fr}.station-footer{padding:24px 16px;align-items:start;flex-direction:column}.grid.portraits{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.portraits article h2{font-size:16px;overflow-wrap:anywhere}.program .cover{min-height:76px}main>h1{margin-bottom:14px}.numbers{font-size:13px}.numbers strong{display:block}.station-footer nav{justify-content:start}}
+@media(max-width:360px){.grid.portraits{grid-template-columns:1fr}}
+:focus-visible{outline:3px solid #4775ed;outline-offset:3px}
+.line-icon{width:28px;height:28px;vertical-align:middle}.division-grid summary .line-icon{margin-right:9px;color:var(--blue)}.program .line-icon{width:32px;height:32px}.division-grid details[open] ul{animation:list-in .22s ease-out}@keyframes list-in{from{opacity:0;transform:translateY(-4px)}}
+@media(min-width:820px){#membership .duo{grid-template-columns:1fr}#membership .members{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#membership .teams{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}}
+@media(prefers-reduced-motion:reduce){.division-grid details[open] ul{animation:none}}

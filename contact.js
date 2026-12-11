@@ -1,4 +1,5 @@
 (() => {
+  const fullMotion = document.documentElement.dataset.rdlMotion !== 'reduced';
   const footer = document.querySelector('.station-footer');
   if (!footer) return;
   const trigger = document.createElement('button');
@@ -46,16 +47,20 @@
     status.dataset.error = String(error);
   };
   let sending = false;
+  let openingAnimation;
   trigger.addEventListener('click', () => {
     if (dialog.open) return;
     const start = trigger.getBoundingClientRect();
     dialog.showModal();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!Element.prototype.animate) return;
+    openingAnimation?.cancel();
     const end = dialog.getBoundingClientRect();
-    dialog.animate([
-      {transformOrigin:'top left', transform:`translate(${start.left-end.left}px, ${start.top-end.top}px) scale(${start.width/end.width}, ${start.height/end.height})`, opacity:0.15},
-      {transformOrigin:'top left', transform:'none', opacity:1}
-    ], {duration:460, easing:'cubic-bezier(.22,.75,.2,1)'});
+    openingAnimation = dialog.animate(fullMotion ? [
+      {transformOrigin:'top left', transform:`translate(${start.left-end.left}px, ${start.top-end.top}px) scale(${start.width/end.width}, ${start.height/end.height})`, opacity:.8, borderRadius:'50px'},
+      {transformOrigin:'top left', transform:'none', opacity:1, borderRadius:'20px'}
+    ] : [{opacity:0},{opacity:1}], {
+      duration:fullMotion ? 540 : 180, easing:'cubic-bezier(.22,.75,.2,1)'
+    });
   });
   dialog.querySelector('.rdl-contact-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', e => { if (e.target === dialog) {
@@ -97,11 +102,11 @@
   window.addEventListener('resize', schedule, {passive:true});
   new ResizeObserver(schedule).observe(document.body);
   syncMode(); position();
-  // Show the announcement once per browser tab session, including direct entry on internal pages.
+  // Show the announcement on direct entry and reload, but not on routine internal navigation.
   const introKey = 'rdl-contact-welcome-v1';
   function welcome() {
     if (!delivery || trigger.hidden || document.hidden || dialog.open ||
-        !Element.prototype.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        !Element.prototype.animate) return;
     try {
       const internalVisit = document.referrer && new URL(document.referrer).origin === location.origin;
       const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
@@ -141,6 +146,13 @@
     const px = value => value+'px';
     const rectFrame = r => ({left:px(r.left),top:px(r.top),width:px(r.width),height:px(r.height)});
     Object.assign(card.style,rectFrame(initial));
+    if (!fullMotion) {
+      overlay.animate([{opacity:0},{opacity:1}], {duration:180,fill:'both'});
+      timer = setTimeout(() => {
+        overlay.animate([{opacity:1},{opacity:0}], {duration:200,fill:'both'}).finished.then(stop,stop);
+      },1100);
+      return;
+    }
     backdrop.animate([
       {opacity:0,backdropFilter:'blur(0px)'},
       {opacity:1,backdropFilter:'blur(12px)'}

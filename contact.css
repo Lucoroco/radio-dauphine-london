@@ -14,6 +14,9 @@
 }
 
 .rdl-contact-dialog::backdrop{background:#0f1b4775;backdrop-filter:blur(3px)}
+.rdl-contact-dialog[open]::backdrop{animation:rdl-contact-backdrop-in .18s ease-out}
+html[data-rdl-motion="full"] .rdl-contact-dialog[open]::backdrop{animation-duration:.54s}
+@keyframes rdl-contact-backdrop-in{from{opacity:0}to{opacity:1}}
 @keyframes rdl-contact-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
 .rdl-contact-dialog h2{font-size:26px;line-height:1.2;margin:0 36px 8px 0}
 .rdl-contact-dialog p{font-size:14px;line-height:1.5;margin:0 0 16px;color:#53637c}
@@ -56,7 +59,7 @@ body:has(.rdl-contact-dialog[open]){overflow:hidden}
 .rdl-contact-intro-label{font-size:32px;font-weight:800;line-height:1.25;color:white}
 .rdl-contact-intro-punct{display:inline-block;overflow:hidden;vertical-align:bottom;max-width:20px}
 @media(max-width:480px){.rdl-contact-intro-label{font-size:28px}.rdl-contact-intro-card{gap:12px;padding:15px 18px}.rdl-contact-intro-card svg{width:34px;height:34px}}
-@media(prefers-reduced-motion:reduce){.rdl-contact-intro{display:none!important}}
+
 
 
 /* Keep the contact button on the right on selected pages on small screens. */

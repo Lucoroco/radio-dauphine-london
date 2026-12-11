@@ -57,3 +57,12 @@ body:has(.rdl-contact-dialog[open]){overflow:hidden}
 .rdl-contact-intro-punct{display:inline-block;overflow:hidden;vertical-align:bottom;max-width:20px}
 @media(max-width:480px){.rdl-contact-intro-label{font-size:28px}.rdl-contact-intro-card{gap:12px;padding:15px 18px}.rdl-contact-intro-card svg{width:34px;height:34px}}
 @media(prefers-reduced-motion:reduce){.rdl-contact-intro{display:none!important}}
+
+
+/* Keep the contact button on the right on selected pages on small screens. */
+@media (max-width: 720px) {
+  body.contact-mobile-right .rdl-contact-trigger {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+  }
+}

@@ -66,3 +66,83 @@ main>h1{font-size:clamp(32px,5vw,56px);margin:0 0 20px}.season,.count{font-size:
     45%, 100% { transform: scale(1.32); opacity: 0; }
   }
 }
+
+/* RDL social media shortcuts, shared by the header, footer and navigation menu. */
+.mast-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.mast .mast-brand-group .brand {
+  flex-shrink: 0;
+  margin-right: 0;
+}
+.social-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.social-links .social-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: background-color .18s ease, color .18s ease;
+}
+.social-icon svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+.social-links .social-icon:hover {
+  color: var(--blue);
+  background-color: #edf2fc;
+}
+.station-footer .social-links .social-icon {
+  color: white;
+}
+.station-footer .social-links .social-icon:hover {
+  background-color: rgba(255,255,255,.14);
+}
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rdl-overlay nav .social-links {
+  margin-top: 12px;
+}
+.rdl-overlay nav .social-links .social-icon {
+  --delay: 180ms;
+  width: 44px;
+  height: 44px;
+  font-size: inherit;
+  transition: opacity .24s, transform .32s, background-color .18s ease, color .18s ease;
+}
+
+@media (max-width: 940px) {
+  .mast-inner nav { display: none; }
+  .mast-brand-group { margin-right: auto; }
+}
+@media (max-width: 740px) {
+  .mast-brand-group { gap: 6px; }
+  .mast .social-links { gap: 2px; }
+  .mast .social-links .social-icon { width: 34px; height: 36px; }
+}
+@media (max-width: 390px) {
+  .mast-inner { gap: 6px; padding: 0 12px; }
+  .mast .mast-brand-group .brand img { width: 88px; height: 44px; }
+  .mast-inner > a[target] { padding: 8px 11px; font-size: 13px; white-space: nowrap; }
+  .mast .social-links .social-icon { width: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .social-links .social-icon { transition: none; }
+}

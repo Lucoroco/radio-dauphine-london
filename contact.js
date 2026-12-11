@@ -21,7 +21,7 @@
       <div class="rdl-contact-trap" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
       <button class="rdl-contact-send" type="submit">Send message</button>
       <p class="rdl-contact-status" role="status" aria-live="polite"></p>
-      <p class="rdl-contact-privacy">Only the message and, if supplied, your email address are sent to RDL. Please avoid including sensitive personal information.</p>
+      <p class="rdl-contact-privacy">Messages are delivered to RDL via Web3Forms. Anonymous mode does not include an email address. Please avoid including sensitive personal information.</p>
     </form>`;
   document.body.append(trigger, dialog);
   const form = dialog.querySelector('form');

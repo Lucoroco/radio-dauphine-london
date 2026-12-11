@@ -19,3 +19,18 @@ header:has(.rdl-switch)>nav{margin-left:auto}
 
 
 html{scrollbar-gutter:stable}
+
+/* Animate the outline itself instead of repainting an expanding shadow. */
+html[data-rdl-motion="full"] .rdl-overlay.visible .rdl-switch::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid #173ad1;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: rdl-menu-ripple .42s ease-out both;
+}
+@keyframes rdl-menu-ripple {
+  from { transform: scale(1); opacity: .5; }
+  to { transform: scale(1.6); opacity: 0; }
+}

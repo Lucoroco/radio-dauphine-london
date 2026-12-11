@@ -29,7 +29,7 @@ function cancelAnimations() {
 function play(element, frames, options) {
   const animation = element.animate(frames, {
     easing: 'cubic-bezier(.22,.68,.15,1)',
-    fill: 'both',
+    fill: 'backwards',
     ...options
   });
   menuAnimations.push(animation);
@@ -58,21 +58,15 @@ opener.addEventListener('click', () => {
   if (!Element.prototype.animate) return;
   play(panel, fullMotion
     ? [{transform:'translateX(100%)'}, {transform:'translateX(0)'}]
-    : [{opacity:0}, {opacity:1}], {duration: fullMotion ? 520 : 180});
+    : [{opacity:0}, {opacity:1}], {duration: fullMotion ? 360 : 160});
   play(bars, fullMotion
     ? [{transform:'rotate(0deg)'}, {transform:'rotate(90deg)'}]
-    : [{opacity:.3}, {opacity:1}], {duration: fullMotion ? 460 : 180});
-  if (fullMotion) {
-    play(closer, [
-      {boxShadow:'0 0 0 0 #173ad188'},
-      {boxShadow:'0 0 0 14px #173ad100'}
-    ], {duration:580});
-  }
+    : [{opacity:.3}, {opacity:1}], {duration: fullMotion ? 320 : 160});
   links.forEach((link, index) => play(link, fullMotion
     ? [{opacity:0,transform:'translateX(24px)'}, {opacity:1,transform:'none'}]
     : [{opacity:0},{opacity:1}], {
-      duration: fullMotion ? 340 : 180,
-      delay: fullMotion ? 110 + Math.min(index,8)*55 : 0
+      duration: fullMotion ? 230 : 160,
+      delay: fullMotion ? 65 + Math.min(index,8)*30 : 0
     }));
 });
 
@@ -87,10 +81,10 @@ async function closeMenu() {
   if (Element.prototype.animate) {
     const exit = play(panel, fullMotion
       ? [{transform:startTransform}, {transform:'translateX(100%)'}]
-      : [{opacity:startOpacity}, {opacity:0}], {duration: fullMotion ? 390 : 160});
+      : [{opacity:startOpacity}, {opacity:0}], {duration: fullMotion ? 280 : 140, fill:'both'});
     play(bars, fullMotion
       ? [{transform:barsTransform},{transform:'rotate(0deg)'}]
-      : [{opacity:1},{opacity:0}], {duration: fullMotion ? 350 : 160});
+      : [{opacity:1},{opacity:0}], {duration: fullMotion ? 260 : 140, fill:'both'});
     await Promise.allSettled([exit.finished]);
   }
   menu.close();

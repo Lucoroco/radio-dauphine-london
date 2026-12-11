@@ -153,3 +153,13 @@ html[data-rdl-motion="full"] #open-pages[aria-expanded="false"]::after {
   .mast .social-links .social-icon { width: 28px; }
   .mast-inner > a[target] { padding-inline: 6px; }
 }
+
+/* These effects are behind the overlays and do not need to render during them. */
+header.mast { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.rdl-intro-active #open-pages::before,
+html.rdl-intro-active #open-pages::after,
+body:has(.rdl-contact-dialog[open]) #open-pages::before,
+body:has(.rdl-contact-dialog[open]) #open-pages::after {
+  animation-play-state: paused;
+  visibility: hidden;
+}

@@ -1,6 +1,7 @@
 (() => {
   const fullMotion = document.documentElement.dataset.rdlMotion !== 'reduced';
   const footer = document.querySelector('.station-footer');
+  const header = document.querySelector('.mast');
   if (!footer) return;
   const trigger = document.createElement('button');
   trigger.type = 'button';
@@ -56,10 +57,10 @@
     openingAnimation?.cancel();
     const end = dialog.getBoundingClientRect();
     openingAnimation = dialog.animate(fullMotion ? [
-      {transformOrigin:'top left', transform:`translate(${start.left-end.left}px, ${start.top-end.top}px) scale(${start.width/end.width}, ${start.height/end.height})`, opacity:.8, borderRadius:'50px'},
-      {transformOrigin:'top left', transform:'none', opacity:1, borderRadius:'20px'}
+      {transformOrigin:'top left', transform:`translate(${start.left-end.left}px, ${start.top-end.top}px) scale(${start.width/end.width}, ${start.height/end.height})`, opacity:.8},
+      {transformOrigin:'top left', transform:'none', opacity:1}
     ] : [{opacity:0},{opacity:1}], {
-      duration:fullMotion ? 540 : 180, easing:'cubic-bezier(.22,.75,.2,1)'
+      duration:fullMotion ? 380 : 180, easing:'cubic-bezier(.22,.75,.2,1)'
     });
   });
   dialog.querySelector('.rdl-contact-close').addEventListener('click', () => dialog.close());
@@ -88,14 +89,19 @@
   });
   // Keep the floating button above the blue footer, and remove it once the page content has scrolled away.
   let frame = 0;
+  let previousLift = null;
   const position = () => {
     frame = 0;
     const footerTop = footer.getBoundingClientRect().top;
-    const headerBottom = document.querySelector('.mast')?.getBoundingClientRect().bottom || 0;
+    const headerBottom = header?.getBoundingClientRect().bottom || 0;
     const height = trigger.offsetHeight || 45;
     const lift = Math.max(0, window.innerHeight - footerTop);
-    trigger.style.transform = `translateY(-${lift}px)`;
-    trigger.hidden = footerTop < headerBottom + height + 24;
+    if (lift !== previousLift) {
+      trigger.style.transform = `translateY(-${lift}px)`;
+      previousLift = lift;
+    }
+    const hidden = footerTop < headerBottom + height + 24;
+    if (trigger.hidden !== hidden) trigger.hidden = hidden;
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(position); };
   window.addEventListener('scroll', schedule, {passive:true});
@@ -127,6 +133,7 @@
     card.append(copy);
     overlay.append(backdrop,card);
     document.body.append(overlay);
+    document.documentElement.classList.add('rdl-intro-active');
     trigger.classList.add('rdl-intro-hidden');
     let timer, done = false;
     const events = ['wheel','touchstart','keydown','pagehide'];
@@ -135,6 +142,7 @@
       done = true;
       clearTimeout(timer);
       overlay.remove();
+      document.documentElement.classList.remove('rdl-intro-active');
       trigger.classList.remove('rdl-intro-hidden');
       events.forEach(name => window.removeEventListener(name,stop));
       document.removeEventListener('visibilitychange',stop);
@@ -150,43 +158,71 @@
       overlay.animate([{opacity:0},{opacity:1}], {duration:180,fill:'both'});
       timer = setTimeout(() => {
         overlay.animate([{opacity:1},{opacity:0}], {duration:200,fill:'both'}).finished.then(stop,stop);
-      },1100);
+      },800);
       return;
     }
-    backdrop.animate([
-      {opacity:0,backdropFilter:'blur(0px)'},
-      {opacity:1,backdropFilter:'blur(12px)'}
-    ],{duration:250,easing:'ease-out',fill:'both'});
-    card.animate([{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'scale(1)'}],
-      {duration:300,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
-    timer=setTimeout(() => {
-      if (done || trigger.hidden) {stop();return;}
-      const destination=trigger.getBoundingClientRect();
-      const buttonStyle=getComputedStyle(trigger);
-      const labelStyle=getComputedStyle(trigger.querySelector('span'));
-      const label=copy.querySelector('.rdl-contact-intro-label');
-      const icon=card.querySelector('svg');
-      const pace={duration:1150,easing:'cubic-bezier(.65,.04,.22,1)',fill:'both'};
-      // All geometry and the backdrop release share exactly the same timing curve.
-      const flight=card.animate([
-        {...rectFrame(initial),borderRadius:'30px',backgroundColor:getComputedStyle(card).backgroundColor,boxShadow:'0 18px 60px #0f1b4755',gap:getComputedStyle(card).gap,padding:getComputedStyle(card).padding},
-        {...rectFrame(destination),borderRadius:buttonStyle.borderRadius,backgroundColor:buttonStyle.backgroundColor,boxShadow:buttonStyle.boxShadow,gap:buttonStyle.gap,padding:buttonStyle.padding}
-      ],pace);
-      backdrop.animate([{opacity:1,backdropFilter:'blur(12px)'},{opacity:0,backdropFilter:'blur(0px)'}],pace);
-      label.animate([{fontSize:getComputedStyle(label).fontSize,fontWeight:800,color:getComputedStyle(label).color},{fontSize:labelStyle.fontSize,fontWeight:labelStyle.fontWeight,color:buttonStyle.color}],pace);
-      icon.animate([{width:getComputedStyle(icon).width,height:getComputedStyle(icon).height,color:getComputedStyle(icon).color},{width:'21px',height:'21px',color:buttonStyle.color}],pace);
+    // Render the blur at a fixed radius and blend its layer with the live page.
+    // Only transforms and opacity change during the flight, so the browser
+    // need not recalculate layout or the blur radius on every frame.
+    backdrop.animate([{opacity:0},{opacity:1}], {
+      duration:180,easing:'ease-out',fill:'both'
+    });
+    const entrance = card.animate([
+      {opacity:0,transform:'scale(.94)',transformOrigin:'center'},
+      {opacity:1,transform:'scale(1)',transformOrigin:'center'}
+    ], {duration:220,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
+
+    timer = setTimeout(() => {
+      if (done || trigger.hidden) { stop(); return; }
+      entrance.cancel();
+      const destination = trigger.getBoundingClientRect();
+      const dx = destination.left - initial.left;
+      const dy = destination.top - initial.top;
+      const sx = destination.width / initial.width;
+      const sy = destination.height / initial.height;
+      const pace = {duration:780,easing:'cubic-bezier(.65,.04,.22,1)',fill:'both'};
+
+      // A copy of the real button appears at the end of the morph, matching its
+      // exact typography, icon, colour and corner radius at the landing point.
+      const landing = trigger.cloneNode(true);
+      landing.classList.remove('rdl-intro-hidden');
+      landing.classList.add('rdl-intro-target');
+      landing.removeAttribute('aria-controls');
+      landing.setAttribute('aria-hidden','true');
+      landing.tabIndex = -1;
+      Object.assign(landing.style,rectFrame(destination),{right:'auto',bottom:'auto',opacity:'0'});
+      overlay.append(landing);
+
+      const flight = card.animate([
+        {transform:'translate(0,0) scale(1,1)'},
+        {transform:`translate(${dx}px,${dy}px) scale(${sx},${sy})`}
+      ], pace);
+      landing.animate([
+        {transform:`translate(${-dx}px,${-dy}px) scale(${1/sx},${1/sy})`},
+        {transform:'translate(0,0) scale(1,1)'}
+      ], pace);
+      card.animate([{opacity:1},{opacity:1,offset:.78},{opacity:0}],pace);
+      landing.animate([{opacity:0},{opacity:0,offset:.78},{opacity:1}],pace);
+      backdrop.animate([{opacity:1},{opacity:0}], pace);
       copy.animate([{transform:'translateY(9px)'},{transform:'translateY(0)'}],pace);
-      copy.querySelector('.rdl-contact-intro-prefix').animate([{opacity:1},{opacity:0,offset:.53},{opacity:0}],pace);
-      copy.querySelector('.rdl-contact-intro-punct').animate([{opacity:1,maxWidth:'20px'},{opacity:0,maxWidth:'0px',offset:.65},{opacity:0,maxWidth:'0px'}],pace);
+      copy.querySelector('.rdl-contact-intro-prefix').animate([
+        {opacity:1},{opacity:0,offset:.53},{opacity:0}
+      ],pace);
+      copy.querySelector('.rdl-contact-intro-punct').animate([
+        {opacity:1},{opacity:0,offset:.65},{opacity:0}
+      ],pace);
+
+      // Always release the page after the animation, including on slow devices.
+      timer = setTimeout(stop, pace.duration + 300);
       flight.finished.then(() => {
         if (done) return;
         stop();
-        if (!trigger.hidden) trigger.animate([
-          {boxShadow: '0 5px 20px #173ad140, 0 0 0 0 #173ad166'},
-          {boxShadow: '0 5px 20px #173ad140, 0 0 0 15px #173ad100'}
-        ], {duration:600,easing:'ease-out'});
+        if (!trigger.hidden) {
+          trigger.classList.add('rdl-contact-landed');
+          setTimeout(() => trigger.classList.remove('rdl-contact-landed'), 440);
+        }
       },stop);
-    },1150);
+    },800);
   }
   if (document.hidden) document.addEventListener('visibilitychange', welcome, {once:true});
   else welcome();

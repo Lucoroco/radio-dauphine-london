@@ -325,6 +325,16 @@ a:focus:not(:focus-visible), button:focus:not(:focus-visible), [role="button"]:f
 }
 
 @media (max-width: 720px) {
+  /* Simplify the mobile welcome and keep its primary actions clear. */
+  .hero .trust {
+    display: none;
+  }
+
+  body .rdl-contact-trigger {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+  }
+
   main.container {
     padding-bottom: 12px;
   }

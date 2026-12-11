@@ -7,11 +7,15 @@ let closing = false;
 opener.addEventListener('click', () => {
   const rect = opener.getBoundingClientRect();
   menu.style.setProperty('--button-top', rect.top + 'px');
-  menu.style.setProperty('--button-right', (document.documentElement.clientWidth - rect.right) + 'px');
+  menu.style.setProperty('--button-left', rect.left + 'px');
+  closer.style.width = rect.width + 'px';
+  closer.style.height = rect.height + 'px';
   menu.showModal();
   opener.setAttribute('aria-expanded', 'true');
   panel.getBoundingClientRect();
-  menu.classList.add('visible');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (menu.open && !closing) menu.classList.add('visible');
+  }));
 });
 
 async function closeMenu() {

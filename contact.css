@@ -12,7 +12,7 @@
   border:1px solid #dbe3ef;border-radius:20px;padding:25px;color:var(--ink,#0f1b47);
   background:white;box-shadow:0 22px 70px #0f1b4730;overflow:auto;
 }
-.rdl-contact-dialog[open]{animation:rdl-contact-in .25s ease-out}
+
 .rdl-contact-dialog::backdrop{background:#0f1b4775;backdrop-filter:blur(3px)}
 @keyframes rdl-contact-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
 .rdl-contact-dialog h2{font-size:26px;line-height:1.2;margin:0 36px 8px 0}

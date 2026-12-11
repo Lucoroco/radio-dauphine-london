@@ -46,7 +46,17 @@
     status.dataset.error = String(error);
   };
   let sending = false;
-  trigger.addEventListener('click', () => { if (!dialog.open) dialog.showModal(); });
+  trigger.addEventListener('click', () => {
+    if (dialog.open) return;
+    const start = trigger.getBoundingClientRect();
+    dialog.showModal();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const end = dialog.getBoundingClientRect();
+    dialog.animate([
+      {transformOrigin:'top left', transform:`translate(${start.left-end.left}px, ${start.top-end.top}px) scale(${start.width/end.width}, ${start.height/end.height})`, opacity:0.15},
+      {transformOrigin:'top left', transform:'none', opacity:1}
+    ], {duration:460, easing:'cubic-bezier(.22,.75,.2,1)'});
+  });
   dialog.querySelector('.rdl-contact-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', e => { if (e.target === dialog) {
     const r = dialog.getBoundingClientRect();
@@ -93,7 +103,9 @@
     if (!delivery || trigger.hidden || document.hidden || dialog.open ||
         !Element.prototype.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     try {
-      if (sessionStorage.getItem(introKey)) return;
+      const internalVisit = document.referrer && new URL(document.referrer).origin === location.origin;
+      const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+      if (internalVisit && !reload && sessionStorage.getItem(introKey)) return;
       sessionStorage.setItem(introKey, '1');
     } catch { /* The animation is still safe if session storage is unavailable. */ }
     const overlay = document.createElement('div');
@@ -112,7 +124,7 @@
     document.body.append(overlay);
     trigger.classList.add('rdl-intro-hidden');
     let timer, done = false;
-    const events = ['wheel','touchstart','keydown','resize','scroll','pagehide'];
+    const events = ['wheel','touchstart','keydown','pagehide'];
     const stop = () => {
       if (done) return;
       done = true;
@@ -164,6 +176,7 @@
       },stop);
     },1150);
   }
-  welcome();
+  if (document.hidden) document.addEventListener('visibilitychange', welcome, {once:true});
+  else welcome();
   if (!delivery) { send.disabled=true;send.textContent='Email delivery pending';setStatus('The contact service is being activated. Please check back shortly.'); }
 })();

@@ -1,0 +1,46 @@
+.rdl-contact-trigger {
+  position:fixed;z-index:19;left:max(16px,env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));
+  display:inline-flex;align-items:center;gap:9px;border:0;border-radius:50px;padding:13px 17px;
+  background:var(--blue,#173ad1);color:white;font:700 14px/1.25 Inter,"Segoe UI",Arial,sans-serif;
+  cursor:pointer;box-shadow:0 5px 20px #173ad140;transition:opacity .18s,background .18s,box-shadow .18s;
+}
+.rdl-contact-trigger svg{width:21px;height:21px;flex:none}
+.rdl-contact-trigger:hover{background:#1230af;box-shadow:0 7px 24px #173ad150}
+.rdl-contact-trigger[hidden]{display:none}
+.rdl-contact-dialog {
+  box-sizing:border-box;width:min(440px,calc(100% - 28px));max-height:calc(100dvh - 28px);margin:auto;
+  border:1px solid #dbe3ef;border-radius:20px;padding:25px;color:var(--ink,#0f1b47);
+  background:white;box-shadow:0 22px 70px #0f1b4730;overflow:auto;
+}
+.rdl-contact-dialog[open]{animation:rdl-contact-in .25s ease-out}
+.rdl-contact-dialog::backdrop{background:#0f1b4775;backdrop-filter:blur(3px)}
+@keyframes rdl-contact-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.rdl-contact-dialog h2{font-size:26px;line-height:1.2;margin:0 36px 8px 0}
+.rdl-contact-dialog p{font-size:14px;line-height:1.5;margin:0 0 16px;color:#53637c}
+.rdl-contact-close{position:absolute;top:12px;right:12px;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:50%;background:#edf2fc;color:var(--ink);font-size:25px;cursor:pointer}
+.rdl-contact-form{display:grid;gap:14px}
+.rdl-contact-mode{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #dbe3ef;border-radius:12px}
+.rdl-contact-mode strong{display:block;font-size:14px}
+.rdl-contact-mode small{display:block;color:#53637c;font-size:12px;line-height:1.35;margin-top:3px}
+.rdl-contact-mode input{appearance:none;flex:none;width:47px;height:26px;border:0;border-radius:20px;background:#a8b6c9;position:relative;margin:0;cursor:pointer;transition:background .25s}
+.rdl-contact-mode input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 1px 4px #0002;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.rdl-contact-mode input:checked{background:var(--blue)}
+.rdl-contact-mode input:checked::after{transform:translateX(21px)}
+.rdl-contact-dialog label:not(.rdl-contact-mode){display:grid;gap:6px;font-size:14px;font-weight:700}
+.rdl-contact-dialog input[type=email],.rdl-contact-dialog textarea{box-sizing:border-box;width:100%;padding:11px 12px;border:1px solid #cbd5e5;border-radius:10px;background:#fff;color:var(--ink);font:400 16px/1.4 inherit;font-family:inherit;font-size:16px}
+.rdl-contact-dialog textarea{resize:vertical;min-height:120px;max-height:280px}
+.rdl-contact-email{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .25s,opacity .2s}
+.rdl-contact-email>div{min-height:0;overflow:hidden}
+.rdl-contact-email.is-anonymous{grid-template-rows:0fr;opacity:0;pointer-events:none}
+.rdl-contact-send{border:0;border-radius:12px;background:var(--blue);color:white;padding:13px;font:700 15px/1.4 inherit;font-family:inherit;font-size:15px;cursor:pointer}
+.rdl-contact-send:disabled{opacity:.6;cursor:not-allowed}
+.rdl-contact-status:empty{display:none}
+.rdl-contact-dialog .rdl-contact-status{margin:0;font-weight:600;color:var(--ink)}
+.rdl-contact-dialog .rdl-contact-status[data-error=true]{color:#a31635}
+.rdl-contact-dialog :focus-visible,.rdl-contact-trigger:focus-visible{outline:2px solid #173ad1;outline-offset:3px}
+.rdl-contact-trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+body:has(.rdl-contact-dialog[open]){overflow:hidden}
+@media(max-width:480px){.rdl-contact-trigger{padding:12px;bottom:calc(12px + env(safe-area-inset-bottom));left:12px}.rdl-contact-trigger span{font-size:13px}.rdl-contact-dialog{padding:20px}.rdl-contact-dialog h2{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.rdl-contact-dialog,.rdl-contact-trigger,.rdl-contact-mode input,.rdl-contact-mode input::after,.rdl-contact-email{animation:none!important;transition:none!important}}
+
+.rdl-contact-dialog .rdl-contact-privacy{margin:0;font-size:12px;color:#53637c}

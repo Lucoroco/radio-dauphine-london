@@ -87,5 +87,83 @@
   window.addEventListener('resize', schedule, {passive:true});
   new ResizeObserver(schedule).observe(document.body);
   syncMode(); position();
+  // Show the announcement once per browser tab session, including direct entry on internal pages.
+  const introKey = 'rdl-contact-welcome-v1';
+  function welcome() {
+    if (!delivery || trigger.hidden || document.hidden || dialog.open ||
+        !Element.prototype.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    try {
+      if (sessionStorage.getItem(introKey)) return;
+      sessionStorage.setItem(introKey, '1');
+    } catch { /* The animation is still safe if session storage is unavailable. */ }
+    const overlay = document.createElement('div');
+    overlay.className = 'rdl-contact-intro';
+    overlay.setAttribute('aria-hidden', 'true');
+    const backdrop = document.createElement('div');
+    backdrop.className = 'rdl-contact-intro-backdrop';
+    const card = document.createElement('div');
+    card.className = 'rdl-contact-intro-card';
+    card.append(trigger.querySelector('svg').cloneNode(true));
+    const copy = document.createElement('div');
+    copy.className = 'rdl-contact-intro-copy';
+    copy.innerHTML = '<span class="rdl-contact-intro-prefix">You can now</span><span class="rdl-contact-intro-label">Contact us<span class="rdl-contact-intro-punct">!</span></span>';
+    card.append(copy);
+    overlay.append(backdrop,card);
+    document.body.append(overlay);
+    trigger.classList.add('rdl-intro-hidden');
+    let timer, done = false;
+    const events = ['wheel','touchstart','keydown','resize','scroll','pagehide'];
+    const stop = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      overlay.remove();
+      trigger.classList.remove('rdl-intro-hidden');
+      events.forEach(name => window.removeEventListener(name,stop));
+      document.removeEventListener('visibilitychange',stop);
+    };
+    events.forEach(name => window.addEventListener(name,stop,{passive:true}));
+    document.addEventListener('visibilitychange',stop);
+    overlay.addEventListener('pointerdown',stop,{once:true});
+    const initial = {left:(innerWidth-Math.min(374,innerWidth-32))/2,top:(innerHeight-112)/2,width:Math.min(374,innerWidth-32),height:112};
+    const px = value => value+'px';
+    const rectFrame = r => ({left:px(r.left),top:px(r.top),width:px(r.width),height:px(r.height)});
+    Object.assign(card.style,rectFrame(initial));
+    backdrop.animate([
+      {opacity:0,backdropFilter:'blur(0px)'},
+      {opacity:1,backdropFilter:'blur(12px)'}
+    ],{duration:250,easing:'ease-out',fill:'both'});
+    card.animate([{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'scale(1)'}],
+      {duration:300,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
+    timer=setTimeout(() => {
+      if (done || trigger.hidden) {stop();return;}
+      const destination=trigger.getBoundingClientRect();
+      const buttonStyle=getComputedStyle(trigger);
+      const labelStyle=getComputedStyle(trigger.querySelector('span'));
+      const label=copy.querySelector('.rdl-contact-intro-label');
+      const icon=card.querySelector('svg');
+      const pace={duration:1150,easing:'cubic-bezier(.65,.04,.22,1)',fill:'both'};
+      // All geometry and the backdrop release share exactly the same timing curve.
+      const flight=card.animate([
+        {...rectFrame(initial),borderRadius:'30px',backgroundColor:getComputedStyle(card).backgroundColor,boxShadow:'0 18px 60px #0f1b4755',gap:getComputedStyle(card).gap,padding:getComputedStyle(card).padding},
+        {...rectFrame(destination),borderRadius:buttonStyle.borderRadius,backgroundColor:buttonStyle.backgroundColor,boxShadow:buttonStyle.boxShadow,gap:buttonStyle.gap,padding:buttonStyle.padding}
+      ],pace);
+      backdrop.animate([{opacity:1,backdropFilter:'blur(12px)'},{opacity:0,backdropFilter:'blur(0px)'}],pace);
+      label.animate([{fontSize:getComputedStyle(label).fontSize,fontWeight:800,color:getComputedStyle(label).color},{fontSize:labelStyle.fontSize,fontWeight:labelStyle.fontWeight,color:buttonStyle.color}],pace);
+      icon.animate([{width:getComputedStyle(icon).width,height:getComputedStyle(icon).height,color:getComputedStyle(icon).color},{width:'21px',height:'21px',color:buttonStyle.color}],pace);
+      copy.animate([{transform:'translateY(9px)'},{transform:'translateY(0)'}],pace);
+      copy.querySelector('.rdl-contact-intro-prefix').animate([{opacity:1},{opacity:0,offset:.53},{opacity:0}],pace);
+      copy.querySelector('.rdl-contact-intro-punct').animate([{opacity:1,maxWidth:'20px'},{opacity:0,maxWidth:'0px',offset:.65},{opacity:0,maxWidth:'0px'}],pace);
+      flight.finished.then(() => {
+        if (done) return;
+        stop();
+        if (!trigger.hidden) trigger.animate([
+          {boxShadow: '0 5px 20px #173ad140, 0 0 0 0 #173ad166'},
+          {boxShadow: '0 5px 20px #173ad140, 0 0 0 15px #173ad100'}
+        ], {duration:600,easing:'ease-out'});
+      },stop);
+    },1150);
+  }
+  welcome();
   if (!delivery) { send.disabled=true;send.textContent='Email delivery pending';setStatus('The contact service is being activated. Please check back shortly.'); }
 })();

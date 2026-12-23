@@ -62,8 +62,8 @@ export default async function handle(req,res){
     }
     if(data.action==='invite' && data.send===true && result.link && result.recipient)
       result.mailSent=await sendInvitation(result.recipient,result.link);
-    if(['request','decide','emailMember'].includes(data.action)) {
-      try { await deliver(); } catch { console.warn('Pending delivery will be retried.'); }
+    if(['request','decide','emailMember','retryDelivery'].includes(data.action)) {
+      try { await deliver(result.id&&['request','decide'].includes(data.action)?result.id:null,data.action==='retryDelivery'); } catch { console.warn('Pending delivery will be retried.'); }
     }
     return json(result);
   } catch(error) {

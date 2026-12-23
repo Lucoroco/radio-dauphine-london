@@ -69,11 +69,13 @@ async function api(data){
    if(data)throw Error('Preview only. This action is available after account activation.');
    return D;
  }
+ if(data&&D&&!['login','activate'].includes(data.action))data={...data,actor:D.user.id};
  const res=await fetch('/api/portal',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('The portal is temporarily unavailable.');
  const body=await res.json();
  if(!res.ok){
    if(res.status===401&&D)login();
+   if(res.status===409&&body.error==='Your signed-in account changed. Refresh and try again.'){await refresh();}
    throw Object.assign(Error(body.error),{status:res.status});
  }
  return body;
@@ -82,8 +84,17 @@ let serial=0;
 async function refresh(auto=false){
  const attempt=++serial;
  const current=await api();
- if(attempt!==serial||auto&&(dialog.open||!D||!['bookings','dashboard'].includes(page)))return;
- if(auto&&page!=='bookings'&&JSON.stringify(current)===JSON.stringify(D))return;
+ if(attempt!==serial)return;
+ const changed=D&&current.user.id!==D.user.id;
+ if(changed){dialog.close();dialog.innerHTML='';D=current;page='dashboard';history.replaceState(null,'','/dashboard');render();flash('Signed-in account changed in another tab. Open a separate browser profile to use two accounts.');return;}
+ if(auto&&(dialog.open||!D))return;
+ if(auto&&JSON.stringify(current)===JSON.stringify(D))return;
+ if(auto&&page==='admin'&&$('#directory')){D=current;filterMembers(D);return;}
+ if(auto&&['requests','appointments'].includes(page)&&$('#requests')){
+   const scope=$('[name=scope]').value,state=$('[name=state]').value;D=current;render();
+   $('[name=scope]').value=scope;if([...$('[name=state]').options].some(o=>o.value===state))$('[name=state]').value=state;
+   filterRequests(D,page==='appointments'?'Appointment':null);return;
+ }
  const prev=$('.scroll')?.scrollTop;
  D=current;render();
  if($('.scroll')) {
@@ -100,12 +111,14 @@ function error(e){
  }else flash(e.message);
 }
 async function save(data){
+ const actor=D?.user.id;
  ++serial;
  const result=await api(data);
  if(data.action==='signout'){location.replace('/members');return;}
  if(['login','activate'].includes(data.action)){key=null;location.replace('/dashboard');return;}
  dialog.close();dialog.innerHTML='';
  await refresh();
+ if(actor!==undefined&&D?.user.id!==actor)return;
  if(result.link){
   const reset=result.reset===true;
   const subject=reset?'Reset your RDL password':'Activate your RDL dashboard';
@@ -162,13 +175,15 @@ document.addEventListener('click',async e=>{
  if(!target||target.disabled||busy)return;
  const [act,arg,val]=target.dataset.act.split(':');
  try{
-  if(act==='close'){dialog.close();dialog.innerHTML='';return;}
+  if(act==='close'){dialog.close();dialog.innerHTML='';if(!demo&&page==='admin')await refresh(true);return;}
   if(act==='logout'){if(demo){location.assign('/members');return;} await save({action:'signout'});return;}
   if(act==='menu'){
     const expanded=$('aside').classList.toggle('expanded');
     target.setAttribute('aria-expanded',expanded);target.innerHTML=icon(expanded?'close':'menu');return;
   }
   if(act==='me')return modal(D.user.name,`<p>${esc(D.user.email)}</p><p>${esc([...D.user.roles,...D.user.teams,...D.user.shows].join(' · '))}</p>${button('logout','Sign out','','logout')}`);
+  if(act==='refreshMembers'){await refresh(true);return;}
+  if(act==='retryDelivery'){await save({action:'retryDelivery'});return;}
   if(act==='member')editMember(byId(D.members,arg));
   if(act==='profile')profile(D,byId(D.members,arg));
   if(['emailMember','invite','disable'].includes(act))manage(act,byId(D.members,arg),D.integrations.mail);
@@ -225,5 +240,6 @@ if(demo){
 else if(key)login();
 else refresh().catch(e=>login(e.status===401?'':e.message));
 setInterval(()=>{
- if(!demo&&!document.hidden&&D&&!busy&&!dialog.open&&['dashboard','bookings'].includes(page))refresh(true).catch(error);
-},60000);
+ if(!demo&&!document.hidden&&D&&!busy)refresh(true).catch(error);
+},30000);
+window.addEventListener('focus',()=>{if(!demo&&D&&!busy)refresh(true).catch(error)});

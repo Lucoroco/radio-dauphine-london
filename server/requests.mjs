@@ -129,10 +129,10 @@ function decide(user,old,data){
   } else check(false,'Unsupported decision.',400);
   return row;
 }
-export async function notify(db,person,request,message) {
+export async function notify(db,person,request,message,confirmationRevision=null) {
   await db.all('INSERT INTO notifications(person,request,message) VALUES($1,$2,$3)',[person,request,message]);
-  if(process.env.RESEND_API_KEY && process.env.MAIL_FROM)
-    await db.all("INSERT INTO jobs(kind,person,request,payload) VALUES('mail',$1,$2,$3)",[person,request,{message}]);
+  if(confirmationRevision || (process.env.RESEND_API_KEY && process.env.MAIL_FROM))
+    await db.all("INSERT INTO jobs(kind,person,request,revision,payload) VALUES('mail',$1,$2,$3,$4)",[person,request,confirmationRevision,{message,...(confirmationRevision?{subject:'RDL · '+message.split(' #')[0]+' confirmed',confirmation:true}:{})}]);
 }
 async function release(db,old) {
   if(!old||!['Studio','Block'].includes(old.kind)) return;
@@ -169,7 +169,9 @@ export async function schedule(db,user,data) {
   await db.all('INSERT INTO activity(actor,person,request,message) VALUES($1,$2,$3,$4)',[user.id,row.owner,saved.id,label]);
   const president=await db.one('SELECT id FROM people WHERE president');
   if(row.kind!=='Block'){
-    for(const id of new Set([president.id,row.owner,row.host].filter(Boolean))) await notify(db,id,saved.id,label);
+    const confirmed=row.status==='Confirmed' && old?.status!=='Confirmed';
+    const notice=confirmed?label+'–'+DateTime.fromJSDate(row.ends,{zone}).toFormat('HH:mm')+' (London time)':label;
+    for(const id of new Set([president.id,row.owner,row.host].filter(Boolean))) await notify(db,id,saved.id,notice,confirmed?saved.revision:null);
   }
   if(row.kind==='Studio'){
     await db.all("DELETE FROM jobs WHERE kind='reminder' AND request=$1",[saved.id]);
@@ -181,9 +183,9 @@ export async function schedule(db,user,data) {
     if(process.env.MAIL_FROM && process.env.RESEND_API_KEY && row.status==='Confirmed' && row.starts>Date.now()+86400000)
       await db.all(`INSERT INTO jobs(kind,request,revision,person,due) VALUES('reminder',$1,$2,$3,$4::timestamptz-interval '24 hours')`,
         [saved.id,saved.revision,row.owner,row.starts]);
-    if(process.env.GOOGLE_CALENDAR_ID && (old?.status==='Confirmed'||row.status==='Confirmed'))
-      await db.all("INSERT INTO jobs(kind,request,revision) VALUES('calendar',$1,$2)",[saved.id,saved.revision]);
   }
+  if(['Studio','Appointment'].includes(row.kind) && (old?.status==='Confirmed'||row.status==='Confirmed'))
+    await db.all("INSERT INTO jobs(kind,request,revision) VALUES('calendar',$1,$2)",[saved.id,saved.revision]);
   await release(db,old);
   return {id:saved.id,message:row.status==='Pending'?'Request submitted for approval.':label};
 }

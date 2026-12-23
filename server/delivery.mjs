@@ -4,7 +4,7 @@ import {GoogleAuth} from 'google-auth-library';
 
 async function syncCalendar(job) {
   const request = await transaction(({one})=>one('SELECT * FROM requests WHERE id=$1',[job.request]),false);
-  if(!request || request.kind!=='Studio') return;
+  if(!request || !['Studio','Appointment'].includes(request.kind)) return;
   const auth=new GoogleAuth({credentials:JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON),
     scopes:['https://www.googleapis.com/auth/calendar.events']});
   const api=await auth.getClient();
@@ -16,7 +16,8 @@ async function syncCalendar(job) {
     catch(error){ if(![404,410].includes(error.response?.status)) throw error; }
     return;
   }
-  const body={status:'confirmed',summary:'RDL · Studio recording #'+request.id,visibility:'private',
+  const body={status:'confirmed',summary:'RDL · '+(request.kind==='Appointment'?'Appointment':'Studio recording')+' #'+request.id,visibility:'private',
+    ...(request.kind==='Appointment'?{transparency:'transparent'}:{}),
     start:{dateTime:request.starts.toISOString()},end:{dateTime:request.ends.toISOString()}};
   try { await send('PUT','/'+id,body); }
   catch(error){
@@ -25,7 +26,10 @@ async function syncCalendar(job) {
   }
 }
 async function sendEmail(job){
-  const person=await transaction(({one})=>one('SELECT email,president,status FROM people WHERE id=$1',[job.person]),false);
+  const person=await transaction(async ({one})=>{
+    if(job.payload.confirmation && !await one("SELECT id FROM requests WHERE id=$1 AND revision=$2 AND status='Confirmed' AND ends>now()",[job.request,job.revision]))return null;
+    return one('SELECT email,president,status FROM people WHERE id=$1',[job.person]);
+  },false);
   if(!person?.email) return;
   const direct=job.kind==='direct';
   if(direct ? person.email!==job.payload.recipient : person.status!=='Active') return;
@@ -54,9 +58,10 @@ export async function sendInvitation(recipient,link,draft){
     return response.ok;
   } catch { return false; }
 }
-async function claim(){
+async function claim(requestId=null, retry=false){
+  const mailReady=!!(process.env.RESEND_API_KEY && process.env.MAIL_FROM), calendarReady=!!(process.env.GOOGLE_CALENDAR_ID && process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
   return transaction(async db=>{
-    const reminders=await db.all(`DELETE FROM jobs WHERE kind='reminder' AND due<=now() RETURNING *`);
+    const reminders=mailReady?await db.all(`DELETE FROM jobs WHERE kind='reminder' AND due<=now() RETURNING *`):[];
     for(const job of reminders){
       const current=await db.one("SELECT id FROM requests WHERE id=$1 AND revision=$2 AND status='Confirmed' AND starts>now()",
         [job.request,job.revision]);
@@ -64,13 +69,14 @@ async function claim(){
         [job.person,job.request,{message:'Upcoming studio booking #'+job.request+' · check your recording time'}]);
     }
     return db.all(`UPDATE jobs SET leased_until=now()+interval '2 minutes' WHERE id IN (
-      SELECT id FROM jobs j WHERE due<=now() AND kind<>'reminder' AND (leased_until IS NULL OR leased_until<now())
+      SELECT id FROM jobs j WHERE (due<=now() OR ($4 AND kind<>'reminder')) AND kind<>'reminder' AND (leased_until IS NULL OR leased_until<now())
+        AND ((kind='calendar' AND $2) OR (kind IN ('mail','direct') AND $3))
         AND (kind<>'calendar' OR NOT EXISTS (SELECT 1 FROM jobs older WHERE older.kind='calendar' AND older.request=j.request AND older.id<j.id))
-      ORDER BY id LIMIT 10 FOR UPDATE SKIP LOCKED) RETURNING *`);
+      ORDER BY (j.request IS NOT DISTINCT FROM $1::int) DESC,id LIMIT 10 FOR UPDATE SKIP LOCKED) RETURNING *`,[requestId,calendarReady,mailReady,retry]);
   });
 }
-export async function deliver(){
-  const jobs=await claim();
+export async function deliver(requestId=null,retry=false){
+  const jobs=await claim(requestId,retry);
   await Promise.all(jobs.map(async job=>{
     try {
       if(job.kind==='calendar') await syncCalendar(job);

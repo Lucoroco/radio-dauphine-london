@@ -24,7 +24,8 @@ export async function overview(db,user) {
   const integrations=user.president?{
     mail:!!(process.env.MAIL_FROM&&process.env.RESEND_API_KEY),
     calendar:!!(process.env.GOOGLE_CALENDAR_ID&&process.env.GOOGLE_SERVICE_ACCOUNT_JSON),
-    retries:(await db.one('SELECT count(*)::int AS num FROM jobs WHERE attempts>0')).num
+    retries:(await db.one('SELECT count(*)::int AS num FROM jobs WHERE attempts>0')).num,
+    pending:(await db.one("SELECT count(*)::int AS num FROM jobs WHERE kind<>'reminder'")).num
   }:{};
   // Drive folders are private; Google still enforces account-specific sharing.
   // Never send the Board folder identifier to non-Board users.
@@ -36,6 +37,8 @@ export async function overview(db,user) {
 
 export async function change(db,user,data,origin,key) {
   const action=data.action;
+  check(data.actor===undefined || data.actor===user.id,'Your signed-in account changed. Refresh and try again.',409);
+  if(action==='retryDelivery'){check(user.president);return {message:'Delivery retry requested. Check the connection status.'};}
   if(action==='signout'){
     await db.all('DELETE FROM sessions WHERE token=$1',[digest(key)]);
     return {};

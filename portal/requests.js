@@ -141,10 +141,11 @@ export function calendar(D,focus,daily){
      table+=`<button data-act="${act}" ${act?'':'disabled'} class="${state}" aria-label="${date} ${t} ${state}">${mine?'View':state==='Available'?(act?'+':'Free'):state==='Unavailable'?'':state}</button>`;
    }
  }
+ const meetings=D.requests.filter(r=>r.kind==='Appointment'&&r.status==='Confirmed'&&day(r.starts)<=dates.at(-1)&&day(r.ends)>=dates[0]);
  const controls=solo('prev','Previous period','back')+button('today','Today')+solo('next','Next period','arrow');
- return title('Studio bookings',(can(D.user,'studio')?button('new:Block','Block time','','lock'):'')+(canRequest(D.user,'Studio')?button('new:Studio','Request studio','primary','plus'):''))+
+ return title('RDL calendar',(can(D.user,'studio')?button('new:Block','Block time','','lock'):'')+(canRequest(D.user,'Studio')?button('new:Studio','Request studio','primary','plus'):''))+
  `<p>${esc(S.studio)} · London time · <span class="hours">${hh(S.opening)} - ${hh(S.closing)}</span></p><section>
  <div class="row"><div class="actions">${controls}</div><b>${short(dates[0])}${daily?'':' - '+short(dates.at(-1))}</b><div class="actions">${button('toggle',daily?'Week view':'Day view')}</div></div>
  <div class="legend">${['Available','Pending','Confirmed','Blocked','Unavailable'].map(status).join('')}</div>
- <div class="scroll">${table}</div></section><section><h2>Studio requests</h2>${rows(D.requests.filter(r=>['Studio','Block'].includes(r.kind)))}</section>`;
+ <div class="scroll">${table}</div></section><section><div class="row"><h2>Confirmed appointments</h2>${button('new:Appointment','Request appointment','','plus')}</div>${rows(meetings,'No confirmed appointments in this period.')}</section><section><h2>Studio requests</h2>${rows(D.requests.filter(r=>['Studio','Block'].includes(r.kind)))}</section>`;
 }

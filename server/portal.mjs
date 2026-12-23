@@ -26,7 +26,12 @@ export async function overview(db,user) {
     calendar:!!(process.env.GOOGLE_CALENDAR_ID&&process.env.GOOGLE_SERVICE_ACCOUNT_JSON),
     retries:(await db.one('SELECT count(*)::int AS num FROM jobs WHERE attempts>0')).num
   }:{};
-  return {user,board,settings,requests,slots,waiting,equipment,loans,notifications,activity,members,integrations};
+  // Drive folders are private; Google still enforces account-specific sharing.
+  // Never send the Board folder identifier to non-Board users.
+  const boardAccess=user.president||user.roles.includes('Executive Board');
+  const resources={drive:'https://drive.google.com/drive/folders/14RkL0Nn2my4Uof74OT3Byxm4vXkBvGbx',boardDrive:boardAccess?'https://drive.google.com/drive/folders/1z8Vllbc-pNKe-csk7axBBWv5Ni85QENk':null,
+    calendar:boardAccess?'https://calendar.google.com/calendar/u/0/r':null};
+  return {user,board,settings,requests,slots,waiting,equipment,loans,notifications,activity,members,integrations,resources};
 }
 
 export async function change(db,user,data,origin,key) {

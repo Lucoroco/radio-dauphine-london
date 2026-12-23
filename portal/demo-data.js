@@ -6,7 +6,7 @@ export function sampleWorkspace(member=false){
    return {id,name,position,roles,teams,shows,status,email,president:id===1,permissions:[]};
  }
  const members=[
-   profile(1,'Alex Morgan','President',['Executive Board'],[],[],'Active','alex@example.invalid'),
+   profile(1,'Lucas Hombecq','President',['Executive Board'],[],[],'Active','alex@example.invalid'),
    profile(2,'Charlie Reed','Head of Show',['Head of Show'],[],['Red Wax Music'],'Active','charlie@example.invalid'),
    profile(3,'Jamie Quinn','Head of Team',['Head of Team'],['Editorial & Production'],[],'Directory','jamie@example.invalid'),
    profile(4,'Robin Lane','Vice-President',['Executive Board'],[],[],'Active','robin@example.invalid'),

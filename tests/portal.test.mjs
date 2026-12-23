@@ -33,6 +33,9 @@ test('portal integration in an isolated local database',{skip:!local},async t=>{
   });
   await t.test('profile privacy and administrative permissions',async()=>{
     assert.equal((await state(head)).members.length,0);
+    assert.ok((await state(head)).resources.drive);
+    assert.equal((await state(head)).resources.boardDrive,null);
+    assert.ok((await state(president)).resources.boardDrive);
     await denied(perform(head,'saveMember',profile));
     await denied(perform(head,'invite',{id}));
     await denied(perform(head,'request',{...data,kind:'Block'}));

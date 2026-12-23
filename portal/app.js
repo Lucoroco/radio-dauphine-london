@@ -58,7 +58,7 @@ function render(){
  }
  document.title=routes[page]+' | RDL Members Portal';
  const unread=D.notifications.filter(n=>!n.seen).length;
- const sampleBanner=demo?`<div class="sample-banner"><div><b>Interactive preview</b><small>Fictional data · no changes saved</small></div><div class="sample-switch"><a href="/portal/preview.html?section=dashboard&view=president" ${demoRole==='president'?'aria-current="true"':''}>President</a><a href="/portal/preview.html?section=dashboard&view=member" ${demoRole==='member'?'aria-current="true"':''}>Member</a></div></div>`:'';
+ const sampleBanner=demo?`<div class="sample-banner"><div><b>Interactive preview</b><small>Fictional data · no changes saved</small><a class="sample-login" href="/login">Sign in to the real portal</a></div><div class="sample-switch"><a href="/portal/preview.html?section=dashboard&view=president" ${demoRole==='president'?'aria-current="true"':''}>President</a><a href="/portal/preview.html?section=dashboard&view=member" ${demoRole==='member'?'aria-current="true"':''}>Member</a></div></div>`:'';
  root.innerHTML=sampleBanner+head(`<a class="bell solo" href="${navPath('notifications')}" aria-label="Notifications, ${unread} unread">${icon('notifications')}${unread?'<i></i>':''}</a>
  <button class="bare profile" data-act="me">${person(u)}</button><button type="button" class="solo compact" data-act="menu" aria-label="Toggle navigation" aria-expanded="false">${icon('menu')}</button>`)+
  `<div class="workspace"><aside><nav aria-label="Portal"><small>Workspace</small>${Object.keys(views).map(k=>(k==='admin'?'<small>Administration</small>':'')+link(k)).join('')}</nav>

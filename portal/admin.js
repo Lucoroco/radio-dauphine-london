@@ -55,8 +55,11 @@ export function settings(D){
  <section><h2>Recent changes</h2>${D.activity.slice(0,6).map(a=>`<p>${esc(a.message)}<small>${esc(a.actor_name)} · ${short(a.created_at)}</small></p>`).join('')}</section></div></div>`;
 }
 export function resources(D){
- const s=D.settings;
- return title('Resources',can(D.user,'announcements')?button('announce','Edit announcement','primary','mail'):'')+
+ const s=D.settings,R=D.resources||{};
+ const external=(url,label)=>'<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
+ const links=R.drive?'<section><h2>Shared Drive</h2><p>Open the RDL documents using your authorised Google account.</p><div class="actions">'+external(R.drive,'Open Members Drive')+(R.boardDrive?external(R.boardDrive,'Executive Board Drive'):'')+'</div></section>':'';
+ const calendar=R.calendar?'<section><h2>Google Calendar</h2><p>RDL - Studio Bookings is a separate London-time calendar. Automatic synchronisation requires a configured Google connection.</p>'+external(R.calendar,'Open Google Calendar')+'</section>':'';
+ return title('Resources',can(D.user,'announcements')?button('announce','Edit announcement','primary','mail'):'')+links+calendar+
  `<section><h2>${esc(s.studio)}</h2><p>Daily from ${hh(s.opening)} to ${hh(s.closing)} London time. Choose a start time on the hour or half hour. Include everyone attending the session. For more than two hours, explain why you need extra time.</p><p>Wait for approval before travelling to the studio.</p><p class="pre">${esc(s.guidelines)}</p></section>`+
  (D.user.president?'<section><h2>Booking confirmations</h2><p>Select a confirmed recording to generate its PDF.</p>'+rows(D.requests.filter(r=>r.kind==='Studio'&&r.status==='Confirmed'),'No confirmed recordings.')+'</section>':'');
 }

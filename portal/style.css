@@ -193,3 +193,6 @@ dd{margin:0}
 .sample-switch a[aria-current]{background:#173ad1;color:white}
 @media(max-width:980px){.sample aside{position:fixed;top:0;padding-top:22px;max-height:100dvh;overflow:auto;z-index:6}.sample aside.expanded{top:0;transform:translateY(0)}.sample:has(aside.expanded) .compact{position:fixed;top:14px;right:4vw;z-index:8}}
 @media(max-width:380px){.sample-banner{flex-wrap:wrap}}
+
+.sample-login{display:inline-block;font-size:.81rem;font-weight:650;text-decoration:underline;text-underline-offset:2px;margin-top:3px}
+@media(max-width:540px){.sample-banner{flex-wrap:wrap}}

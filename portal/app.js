@@ -107,11 +107,13 @@ async function save(data){
  dialog.close();dialog.innerHTML='';
  await refresh();
  if(result.link){
-  const body='Welcome to the Radio Dauphine London Members Portal!\n\nActivate your dashboard and choose your password using this private link (valid for 24 hours):\n'+result.link+'\n\nRadio Dauphine London';
-  const mailto='mailto:'+encodeURIComponent(result.recipient).replace('%40','@')+'?subject='+encodeURIComponent('Activate your RDL dashboard')+'&body='+encodeURIComponent(body);
-  const delivery=result.mailSent?'The invitation was accepted by the email service.':result.mailSent===false?'Automatic delivery was unavailable. Open the private email draft to send the link.':'Open the private email draft to send this invitation.';
-  modal('Dashboard invitation ready',`<p>${esc(delivery)}</p><p>To: ${esc(result.recipient)}. The link can only be used once, expires in 24 hours and cannot be viewed again here.</p>
-  ${field('invite','Private activation link',result.link,'text','readonly')}<div class="actions">${result.mailSent?'':'<a class="btn primary" href="'+esc(mailto)+'">'+icon('mail')+' Open email draft</a>'}${button('copy','Copy link')}</div><small id="copied"></small>`);
+  const reset=result.reset===true;
+  const subject=reset?'Reset your RDL password':'Activate your RDL dashboard';
+  const body=(reset?'A password reset has been requested for your Radio Dauphine London account.':'Welcome to the Radio Dauphine London Members Portal!')+'\n\nChoose your password using this private link (valid for 24 hours):\n'+result.link+'\n\nRadio Dauphine London';
+  const gmail='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(result.recipient)+'&su='+encodeURIComponent(subject);
+  modal(reset?'Password reset email':'Dashboard invitation email',form('sendInvite:'+result.id,
+    `<p>Review and edit your email before sending. The private link expires in 24 hours and works once.</p>${field('recipient','To',result.recipient,'email','readonly')}${field('subject','Subject',subject,'text','required maxlength="140"')}${area('text','Message',body,'required maxlength="5000" rows="8"')}${field('invite','Private link',result.link,'text','readonly')}<small>${D.integrations.mail?'Send directly from this dashboard via RDL email.':'Direct email is awaiting configuration. You can copy the message and open Gmail in a new tab.'}</small>`,
+    (D.integrations.mail?submit('Send email'):'')+button('copyEmail','Copy email','','mail')+`<a class="btn" id="gmail-draft" href="${esc(gmail)}" target="_blank" rel="noopener noreferrer">Open Gmail</a>`+button('copy','Copy link'))+'<small id="copied" aria-live="polite"></small>');
  }else if(['saveMember','disable'].includes(data.action)){
   page='admin';history.replaceState(null,'','/admin');render();profile(D,byId(D.members,result.id));
  }else if(result.message)flash(result.message);
@@ -170,6 +172,10 @@ document.addEventListener('click',async e=>{
   if(act==='member')editMember(byId(D.members,arg));
   if(act==='profile')profile(D,byId(D.members,arg));
   if(['emailMember','invite','disable'].includes(act))manage(act,byId(D.members,arg),D.integrations.mail);
+  if(act==='copyEmail'){
+   const input=$('[name=text]');input.select();
+   try{await navigator.clipboard.writeText(input.value);$('#copied').textContent='Email copied. Paste it into Gmail.'}catch{$('#copied').textContent='Copy the selected message manually.'}
+  }
   if(act==='copy'){
    const input=$('[name=invite]');input.select();
    try{await navigator.clipboard.writeText(input.value);$('#copied').textContent='Copied.'}catch{$('#copied').textContent='Copy the selected link manually.'}
@@ -204,7 +210,10 @@ document.addEventListener('click',async e=>{
  }catch(e){error(e)}
 });
 document.addEventListener('input',e=>{
- if(e.target.closest('dialog'))return updateFields(D,e.target.name);
+ if(e.target.closest('dialog')){
+  if(e.target.name==='subject'&&$('#gmail-draft'))$('#gmail-draft').href='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent($('[name=recipient]').value)+'&su='+encodeURIComponent(e.target.value);
+  return updateFields(D,e.target.name);
+ }
  if($('#directory'))filterMembers(D);
  if($('#requests'))filterRequests(D,page==='appointments'?'Appointment':null);
 });

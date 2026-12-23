@@ -65,7 +65,7 @@ export async function manageMember(db,user,data,origin) {
   check(user.president);
   let profile=data.id && await db.one('SELECT * FROM people WHERE id=$1',[data.id]);
   check(!data.id||profile,'Member not found.',404);
-  let message,link,recipient;
+  let message,link,recipient,reset;
   if(data.action==='saveMember') {
     const name=string(data.name,'full name',120);
     const email=data.email ? emailAddress(data.email) : null;
@@ -95,12 +95,22 @@ export async function manageMember(db,user,data,origin) {
       message='Account disabled';
     } else if(data.action==='invite') {
       check(profile.email && profile.roles.length, 'Add a verified login email and a role first.',400);
+      reset=profile.status==='Active';
       await revokeAccess(db,profile.id,'Invited');
       const code=token();
       await db.all("UPDATE people SET invite_hash=$1,invite_until=now()+interval '24 hours' WHERE id=$2",[digest(code),profile.id]);
       link=origin+'/login#invite='+code;
       recipient=profile.email;
-      message='One-time dashboard invitation created';
+      message=reset?'Password reset link created':'One-time dashboard invitation created';
+    } else if(data.action==='sendInvite'){
+      check(process.env.RESEND_API_KEY && process.env.MAIL_FROM,'Email delivery is not configured.',409);
+      const invite=string(data.invite,'private link',500);
+      const code=invite.split('#invite=')[1];
+      check(code && /^[a-f0-9]{64}$/.test(code) && invite===origin+'/login#invite='+code, 'Invalid invitation link.',400);
+      check(profile.status==='Invited' && profile.invite_hash===digest(code) && new Date(profile.invite_until)>Date.now() && profile.email===data.recipient,'This invitation is no longer valid. Prepare a new one.',409);
+      const subject=string(data.subject,'subject',140), text=string(data.text,'message',5000);
+      check(!/[\r\n]/.test(subject) && text.includes(invite),'Keep the private activation link in the email.',400);
+      return {id:profile.id, recipient:profile.email, subject, text, invite};
     } else {
       check(data.action==='emailMember' && profile.email && process.env.RESEND_API_KEY && process.env.MAIL_FROM,
         'Email delivery is not configured.',409);
@@ -112,7 +122,7 @@ export async function manageMember(db,user,data,origin) {
     }
   }
   await db.all('INSERT INTO activity(actor,person,message) VALUES($1,$2,$3)',[user.id,profile.id,message]);
-  return {link,recipient,message,id:profile.id};
+  return {link,recipient,message,reset,id:profile.id};
 }
 async function revokeAccess(db,id,status) {
   await db.all('DELETE FROM sessions WHERE person=$1',[id]);

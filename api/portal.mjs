@@ -55,6 +55,11 @@ export default async function handle(req,res){
     }
     const result=await transaction(async db=>change(db,await session(db,key),data,origin,key));
     if(data.action==='signout') setLogin(res,'');
+    if(data.action==='sendInvite'){
+      check(await sendInvitation(result.recipient,result.invite,{subject:result.subject,text:result.text}),
+        'Email was not accepted by Resend. Check the email connection or copy the draft into Gmail.',502);
+      return json({message:'Invitation email accepted for delivery.'});
+    }
     if(data.action==='invite' && data.send===true && result.link && result.recipient)
       result.mailSent=await sendInvitation(result.recipient,result.link);
     if(['request','decide','emailMember'].includes(data.action)) {

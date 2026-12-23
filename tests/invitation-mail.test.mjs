@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sendInvitation} from '../server/delivery.mjs';
+import {manageMember} from '../server/members.mjs';
+import {digest} from '../server/db.mjs';
 
 test('invitation delivery is optional and never contacts the network during tests',async t=>{
   const originalKey=process.env.RESEND_API_KEY,originalFrom=process.env.MAIL_FROM,originalFetch=globalThis.fetch;
@@ -19,6 +21,10 @@ test('invitation delivery is optional and never contacts the network during test
     assert.equal(await sendInvitation('member@example.invalid',link),true);
     assert.deepEqual(sent.to,['member@example.invalid']);
     assert.ok(sent.text.includes(link));
+    const draft={subject:'Your RDL access',text:'Hi! '+link};
+    assert.equal(await sendInvitation('member@example.invalid',link,draft),true);
+    assert.equal(sent.subject,draft.subject);
+    assert.equal(sent.text,draft.text);
     globalThis.fetch=async()=>({ok:false});
     assert.equal(await sendInvitation('member@example.invalid',link),false);
     globalThis.fetch=async()=>{throw Error('Mock failure');};
@@ -27,5 +33,27 @@ test('invitation delivery is optional and never contacts the network during test
     globalThis.fetch=originalFetch;
     if(originalKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=originalKey;
     if(originalFrom===undefined)delete process.env.MAIL_FROM;else process.env.MAIL_FROM=originalFrom;
+  }
+});
+
+// The real send endpoint validates the current invitation against the member record.
+test('only the president can send an editable valid invitation to its original recipient',async()=>{
+  const key=process.env.RESEND_API_KEY, from=process.env.MAIL_FROM;
+  process.env.RESEND_API_KEY='test';process.env.MAIL_FROM='test@example.invalid';
+  try {
+    const code='a'.repeat(64), origin='https://preview.example.invalid', invite=origin+'/login#invite='+code;
+    const person={id:7,email:'member@example.invalid',status:'Invited',invite_hash:digest(code),invite_until:new Date(Date.now()+60000)};
+    const db={one:async()=>person,all:async()=>{assert.fail('Private invitation content must not be stored');}};
+    const data={action:'sendInvite',id:7,recipient:person.email,subject:'Hello',text:'Welcome '+invite,invite};
+    const run=(overrides={},user={president:true})=>manageMember(db,user,{...data,...overrides},origin);
+    assert.equal((await run()).text,data.text);
+    await assert.rejects(run({}, {president:false}),e=>e.status===403);
+    await assert.rejects(run({recipient:'other@example.invalid'}),e=>e.status===409);
+    await assert.rejects(run({text:'missing link'}),e=>e.status===400);
+    person.invite_until=new Date(0);
+    await assert.rejects(run(),e=>e.status===409);
+  } finally {
+    if(key===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=key;
+    if(from===undefined)delete process.env.MAIL_FROM;else process.env.MAIL_FROM=from;
   }
 });

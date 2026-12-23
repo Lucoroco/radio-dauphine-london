@@ -40,7 +40,7 @@ export async function change(db,user,data,origin,key) {
     await db.all('DELETE FROM sessions WHERE token=$1',[digest(key)]);
     return {};
   }
-  if(['saveMember','invite','disable','emailMember'].includes(action)) return manageMember(db,user,data,origin);
+  if(['saveMember','invite','sendInvite','disable','emailMember'].includes(action)) return manageMember(db,user,data,origin);
   if(['request','decide'].includes(action)) return schedule(db,user,data);
   if(action==='read'){
     await db.all('UPDATE notifications SET seen=$1 WHERE person=$2 AND created_at<=now() AND ($3::int IS NULL OR id=$3)',

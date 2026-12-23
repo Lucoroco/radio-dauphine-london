@@ -29,7 +29,7 @@ export function editMember(p={roles:[],shows:[],teams:[],permissions:[]}){
 }
 export function profile(D,p){
  const actions=button('member:'+p.id,'Edit profile')+
- (p.president?'':(eligible(p)?button('invite:'+p.id,p.status==='Active'?'Reset login':p.status==='Invited'?'Renew invitation':'Create dashboard','primary','lock'):'')+
+ (p.president?'':(eligible(p)?button('invite:'+p.id,p.status==='Active'?'Reset password':p.status==='Invited'?'Renew invitation':'Create dashboard','primary','lock'):'')+
  (['Active','Invited'].includes(p.status)?button('disable:'+p.id,'Disable account','danger'):'')+
  (p.email&&D.integrations.mail?button('emailMember:'+p.id,'Send an email','','mail'):''));
  const history=D.activity.filter(a=>[a.person,a.actor].includes(p.id));
@@ -42,9 +42,9 @@ export function profile(D,p){
 export function manage(action,p,mailConnected){
  if(action==='emailMember')return modal('Email '+p.name,form(action+':'+p.id,`<p>To ${esc(p.email)}</p>`+field('subject','Subject')+area('text','Message','','required'),submit('Send email')));
  const inviting=action==='invite';
- modal(inviting?'Create member dashboard':'Disable account',form(action+':'+p.id,
+ modal(inviting?(p.status==='Active'?'Reset member password':'Create member dashboard'):'Disable account',form(action+':'+p.id,
  `<h3>${esc(p.name)}</h3><p>${esc(p.email)}</p><p>${inviting?'Verify the recipient email before continuing. This replaces any current credentials. The invitation expires in 24 hours and lets the member choose a password.':'Existing sessions and pending invitations will stop working. The profile and history will be kept.'}</p>`,
- inviting?(mailConnected?submit('Create dashboard & send invitation','send')+submit('Create private link only'):submit('Create dashboard')):submit('Disable account')));
+ inviting?submit(p.status==='Active'?'Reset password & prepare email':'Prepare invitation email'):submit('Disable account')));
 }
 export function settings(D){
  const s=D.settings,I=D.integrations;

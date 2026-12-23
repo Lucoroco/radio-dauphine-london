@@ -1,4 +1,4 @@
-import {transaction} from './db.mjs';
+import {transaction,digest} from './db.mjs';
 
 import {GoogleAuth} from 'google-auth-library';
 
@@ -41,14 +41,15 @@ async function sendEmail(job){
 }
 // Invitation secrets are never persisted in the mail queue. Send only after the
 // account transaction commits; retain the private manual link if delivery fails.
-export async function sendInvitation(recipient,link){
+export async function sendInvitation(recipient,link,draft){
   if(!process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return false;
   try {
     const response=await fetch('https://api.resend.com/emails',{
       method:'POST',signal:AbortSignal.timeout(6000),
-      headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({from:process.env.MAIL_FROM,to:[recipient],subject:'Activate your RDL dashboard',
-        text:'Welcome to Radio Dauphine London!\n\nActivate your dashboard and choose your password using this private link (valid for 24 hours):\n'+link+'\n\nRadio Dauphine London'})
+      headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json',
+        'Idempotency-Key':'rdl-invite-'+digest(link)},
+      body:JSON.stringify({from:process.env.MAIL_FROM,to:[recipient],subject:draft?.subject||'Activate your RDL dashboard',
+        text:draft?.text||'Welcome to Radio Dauphine London!\n\nActivate your dashboard and choose your password using this private link (valid for 24 hours):\n'+link+'\n\nRadio Dauphine London'})
     });
     return response.ok;
   } catch { return false; }

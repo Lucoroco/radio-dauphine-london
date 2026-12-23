@@ -15,16 +15,6 @@ const menu = document.getElementById('all-pages');
 const opener = document.getElementById('open-pages');
 const closer = menu.querySelector('button');
 const panel = menu.querySelector('nav');
-const memberLink = document.createElement('a');
-function showPortalLink() {
-  const loggedIn = document.cookie.split('; ').includes('__Host-rdl-menu=1');
-  memberLink.href = loggedIn ? '/dashboard' : '/members';
-  memberLink.textContent = loggedIn ? 'My Dashboard' : 'Members Login';
-}
-memberLink.style.fontSize = '1rem';
-showPortalLink();
-window.addEventListener('pageshow', showPortalLink);
-panel.insertBefore(memberLink, panel.querySelector('.social-links'));
 const bars = closer.querySelector('.rdl-bars');
 const links = [...panel.querySelectorAll('a')];
 const fullMotion = document.documentElement.dataset.rdlMotion === 'full';

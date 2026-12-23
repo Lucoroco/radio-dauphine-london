@@ -4,7 +4,7 @@ header.mast{position:sticky;top:0;z-index:20;display:block;background:white;bord
 .mast-inner{max-width:1180px;margin:auto;padding:0 20px;height:72px;display:flex;align-items:center;gap:20px}
 .mast .brand img,.rdl-overlay .brand img{width:135px;height:52px;object-fit:contain}
 .mast-inner nav{margin-left:auto;display:flex;gap:20px}.mast-inner nav a{font:600 15px/1.4 inherit;color:var(--ink);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}.mast-inner nav a:is(:hover,[aria-current]){color:var(--blue);border-color:currentColor}
-.mast-inner>a[target]{background:var(--blue);color:white;padding:9px 16px;border-radius:24px;font-weight:700;text-decoration:none}.mast .rdl-switch{margin:0}
+.mast-inner>a:is([target],.members-dashboard){background:var(--blue);color:white;padding:9px 16px;border-radius:24px;font-weight:700;text-decoration:none}.mast .rdl-switch{margin:0}
 .rdl-overlay{overflow-x:clip}.rdl-overlay nav .brand{border:0}.rdl-overlay nav a[target]{font-size:18px}
 .station-footer{background:var(--ink);color:white;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:32px max(20px,calc((100vw - 1140px)/2));flex-wrap:wrap}.station-footer p{margin:5px 0;color:#d3dff7}.station-footer a{color:white;text-decoration:none}.station-footer nav{display:flex;flex-wrap:wrap;gap:14px}.station-footer a:hover{text-decoration:underline}
 main>h1{font-size:clamp(32px,5vw,56px);margin:0 0 20px}.season,.count{font-size:13px;color:var(--blue);font-weight:700}.count{display:inline-block;border-radius:20px;background:#edf2fc;padding:2px 9px}
@@ -138,7 +138,7 @@ html[data-rdl-motion="full"] #open-pages[aria-expanded="false"]::after {
 @media (max-width: 390px) {
   .mast-inner { gap: 6px; padding: 0 12px; }
   .mast .mast-brand-group .brand img { width: 88px; height: 44px; }
-  .mast-inner > a[target] { padding: 8px 11px; font-size: 13px; white-space: nowrap; }
+  .mast-inner > a:is([target],.members-dashboard) { padding: 8px 11px; font-size: 13px; white-space: nowrap; }
   .mast .social-links .social-icon { width: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -151,7 +151,7 @@ html[data-rdl-motion="full"] #open-pages[aria-expanded="false"]::after {
   .mast .mast-brand-group .brand img { width: 80px; }
   .mast .social-links { gap: 2px; }
   .mast .social-links .social-icon { width: 28px; }
-  .mast-inner > a[target] { padding-inline: 6px; }
+  .mast-inner > a:is([target],.members-dashboard) { padding-inline: 6px; }
 }
 
 /* These effects are behind the overlays and do not need to render during them. */
@@ -163,3 +163,10 @@ body:has(.rdl-contact-dialog[open]) #open-pages::after {
   animation-play-state: paused;
   visibility: hidden;
 }
+
+/* Keep the longer member entry in the existing navigation button. */
+.mast-inner > .members-dashboard { text-align:center; line-height:1.2; flex-shrink:0; }
+@media (max-width:1020px) { .mast-inner nav { display:none; } .mast-brand-group { margin-right:auto; } }
+@media (max-width:740px) { .mast-inner > .members-dashboard { max-width:130px; white-space:normal; font-size:13px; padding:8px 11px; } }
+@media (max-width:390px) { .mast-inner > .members-dashboard { max-width:108px; white-space:normal; padding:7px 8px; } }
+@media (max-width:340px) { .mast-inner > .members-dashboard { max-width:94px; font-size:12px; padding:7px 6px; } }

@@ -44,7 +44,7 @@ export function detail(D,r){
   if((admin&&!r.host||owner||u.president)&&Date.parse(r.starts)>Date.now())actions+=button('edit:'+r.id,'Edit');
   if(admin||Date.parse(r.starts)>Date.now())actions+=action('Cancelled',r.kind==='Block'?'Unblock':'Cancel request','danger');
  }
- if(u.president&&r.kind==='Studio'&&r.status==='Confirmed')actions+=`<a class="btn" href="/api/portal?confirmation=${r.id}">${icon('download')} Generate booking confirmation</a>`;
+ if(!D.demo&&u.president&&r.kind==='Studio'&&r.status==='Confirmed')actions+=`<a class="btn" href="/api/portal?confirmation=${r.id}">${icon('download')} Generate booking confirmation</a>`;
  modal(r.kind+' #'+r.id,`<div class="row"><h3>${esc(label(r))}</h3>${status(current(r))}</div><p>${when(r)} · London</p>
  <dl>${values.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
  ${actions?form('decide:'+r.id,actions.includes('type="submit"')?area('response','Response or cancellation note'):'',actions):''}`);

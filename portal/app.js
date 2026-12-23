@@ -3,13 +3,22 @@ import {rows,open,review,can,calendar,inventory,item,requestForm,participant,upd
 import {directory,profile,editMember,manage,notifications,resources,settings,filterMembers} from './admin.js';
 
 const root=$('#app'),dialog=$('dialog');
+const demo=location.pathname==='/portal/preview.html';
+const query=new URLSearchParams(location.search);
+const demoRole=query.get('view')==='member'?'member':'president';
+const navPath=k=>demo?'/portal/preview.html?section='+encodeURIComponent(k)+'&view='+demoRole:'/'+k;
 let D,page=location.pathname.slice(1),date=today(),daily=matchMedia('(max-width:760px)').matches;
-let key=new URLSearchParams(location.hash.slice(1)).get('invite');
+if(demo) {
+  page=query.get('section')||'dashboard';
+  date=shift(today(),1);
+  document.body.classList.add('sample');
+}
+let key=demo?null:new URLSearchParams(location.hash.slice(1)).get('invite');
 if(key)history.replaceState(null,'','/login');
 const byId=(a,id)=>a.find(p=>p.id===Number(id));
 const head=(side='')=>`<header>${logo}<span class="brand">Members Portal</span><div class="push"></div>${side}</header>`;
 const routes={dashboard:'Overview',bookings:'Studio bookings',equipment:'Equipment',appointments:'Appointments',requests:'Requests',notifications:'Notifications',resources:'Resources',admin:'Members',settings:'Settings'};
-const link=(k,name=routes[k])=>`<a href="/${k}" ${k===page?'aria-current="page"':''}>${icon(k)}${name}</a>`;
+const link=(k,name=routes[k])=>`<a href="${navPath(k)}" ${k===page?'aria-current="page"':''}>${icon(k)}${name}</a>`;
 const wave=()=>`<svg class="wave" aria-hidden="true" viewBox="0 0 360 180" fill="none">${[31,53,75,97,119,141,163].map(r=>`<circle cx="211" cy="90" r="${r}" stroke="currentColor" stroke-width="1.5"/>`).join('')}<circle cx="211" cy="90" r="52" fill="#ffffff"/><g stroke="#183ddd" stroke-linecap="round" stroke-width="6">${[15,32,55,26,40,18,8].map((h,i)=>`<path d="M${178+i*11} ${90-h/2}v${h}"/>`).join('')}</g></svg>`;
 function login(issue=''){
  D=null;dialog.close();dialog.innerHTML='';
@@ -24,7 +33,7 @@ function login(issue=''){
  submit(activation?'Activate account':'Sign in'))}
  <small>Need access or a password reset? Contact the RDL president.</small></div></main>`;
 }
-const tile=(k,copy,t)=>`<a class="tile" href="/${k}"><span class="disc">${icon(k)}</span><div><h3>${t||routes[k]}</h3><small>${copy}</small></div>${icon('arrow')}</a>`;
+const tile=(k,copy,t)=>`<a class="tile" href="${navPath(k)}"><span class="disc">${icon(k)}</span><div><h3>${t||routes[k]}</h3><small>${copy}</small></div>${icon('arrow')}</a>`;
 function dashboard(){
  const u=D.user,p=u.president;
  const upcoming=D.requests.filter(r=>r.status==='Confirmed'&&Date.parse(r.ends)>Date.now());
@@ -34,10 +43,10 @@ function dashboard(){
  return `<div class="kicker"><i></i>${p?'President dashboard':'Member dashboard'}</div>
  ${title('Welcome back, '+u.name.split(' ')[0]+'.',p?button('member','Add member','','plus'):'')}
  ${note?`<p class="notice pre">${esc(note)}</p>`:''}
- <div class="stats">${stats.map(([k,n,t])=>`<a href="/${k}"><strong>${n}</strong>${t}</a>`).join('')}</div>
- <div class="feature"><div><span class="overline">${esc(D.settings.studio)}</span><h2>Studio bookings</h2><a href="/bookings" class="btn">View calendar ${icon('arrow')}</a></div>${wave()}</div>
+ <div class="stats">${stats.map(([k,n,t])=>`<a href="${navPath(k)}"><strong>${n}</strong>${t}</a>`).join('')}</div>
+ <div class="feature"><div><span class="overline">${esc(D.settings.studio)}</span><h2>Studio bookings</h2><a href="${navPath('bookings')}" class="btn">View calendar ${icon('arrow')}</a></div>${wave()}</div>
  <div class="grid tiles">${tile('equipment','Check availability and loans')+tile('appointments','Meet the Executive Board')+(p?tile('admin','Manage logins and permissions','Members'):tile('requests','Track the status of your requests'))+tile('resources',p?'Guidelines and booking PDFs':'Read the studio guidelines')}</div>
- <div class="split"><section><div class="row"><h2>${p?'Pending requests':'My requests'}</h2><a href="/requests">View all</a></div>${rows(pending.slice(0,4),'No requests awaiting approval.')}</section>
+ <div class="split"><section><div class="row"><h2>${p?'Pending requests':'My requests'}</h2><a href="${navPath('requests')}">View all</a></div>${rows(pending.slice(0,4),'No requests awaiting approval.')}</section>
  <section><h2>Upcoming sessions</h2>${rows(upcoming.slice(0,4),'No confirmed sessions yet.')}</section></div>`;
 }
 function render(){
@@ -45,16 +54,21 @@ function render(){
  const views={dashboard,bookings:()=>calendar(D,date,daily),equipment:()=>inventory(D),appointments:()=>list(D,'Appointment'),requests:()=>list(D),notifications:()=>notifications(D),resources:()=>resources(D)};
  if(u.president)Object.assign(views,{admin:()=>directory(D),settings:()=>settings(D)});
  if(!Object.hasOwn(views,page)){
-   page='dashboard';history.replaceState(null,'','/dashboard');
+   page='dashboard';history.replaceState(null,'',navPath('dashboard'));
  }
  document.title=routes[page]+' | RDL Members Portal';
  const unread=D.notifications.filter(n=>!n.seen).length;
- root.innerHTML=head(`<a class="bell solo" href="/notifications" aria-label="Notifications, ${unread} unread">${icon('notifications')}${unread?'<i></i>':''}</a>
+ const sampleBanner=demo?`<div class="sample-banner"><div><b>Interactive preview</b><small>Fictional data · no changes saved</small></div><div class="sample-switch"><a href="/portal/preview.html?section=dashboard&view=president" ${demoRole==='president'?'aria-current="true"':''}>President</a><a href="/portal/preview.html?section=dashboard&view=member" ${demoRole==='member'?'aria-current="true"':''}>Member</a></div></div>`:'';
+ root.innerHTML=sampleBanner+head(`<a class="bell solo" href="${navPath('notifications')}" aria-label="Notifications, ${unread} unread">${icon('notifications')}${unread?'<i></i>':''}</a>
  <button class="bare profile" data-act="me">${person(u)}</button><button type="button" class="solo compact" data-act="menu" aria-label="Toggle navigation" aria-expanded="false">${icon('menu')}</button>`)+
  `<div class="workspace"><aside><nav aria-label="Portal"><small>Workspace</small>${Object.keys(views).map(k=>(k==='admin'?'<small>Administration</small>':'')+link(k)).join('')}</nav>
  <a href="/">${icon('back')} Public site</a><button type="button" data-act="logout">${icon('logout')} Sign out</button></aside><main>${views[page]()}</main></div>`;
 }
 async function api(data){
+ if(demo) {
+   if(data)throw Error('Preview only. This action is available after account activation.');
+   return D;
+ }
  const res=await fetch('/api/portal',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('The portal is temporarily unavailable.');
  const body=await res.json();
@@ -143,7 +157,7 @@ document.addEventListener('click',async e=>{
  const [act,arg,val]=target.dataset.act.split(':');
  try{
   if(act==='close'){dialog.close();dialog.innerHTML='';return;}
-  if(act==='logout'){await save({action:'signout'});return;}
+  if(act==='logout'){if(demo){location.assign('/members');return;} await save({action:'signout'});return;}
   if(act==='menu'){
     const expanded=$('aside').classList.toggle('expanded');
     target.setAttribute('aria-expanded',expanded);target.innerHTML=icon(expanded?'close':'menu');return;
@@ -176,10 +190,11 @@ document.addEventListener('click',async e=>{
   if(act==='announce')modal('Dashboard announcement',form('announce',area('announcement','Leave blank to remove the announcement',D.settings.announcement),submit('Publish update')));
   if(['read','notice'].includes(act)){
     const n=byId(D.notifications,arg);
-    await save({action:'read',id:n?.id,seen:act==='notice'||!n?.seen});
+    if(!demo)await save({action:'read',id:n?.id,seen:act==='notice'||!n?.seen});
+    else if(act==='read')throw Error('Preview only. No changes saved.');
     if(act==='notice'){
      const r=byId(D.requests,n.request);
-     if(r)detail(D,r);else location.assign(n.request?'/requests':'/dashboard');
+     if(r)detail(D,r);else location.assign(navPath(n.request?'requests':'dashboard'));
     }
   }
  }catch(e){error(e)}
@@ -191,8 +206,11 @@ document.addEventListener('input',e=>{
 });
 dialog.addEventListener('cancel',()=>{dialog.innerHTML=''});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-if(key)login();
+if(demo){
+ import('./demo-data.js').then(({sampleWorkspace})=>{D=sampleWorkspace(demoRole==='member');render()}).catch(e=>{root.textContent='Preview unavailable.'});
+}
+else if(key)login();
 else refresh().catch(e=>login(e.status===401?'':e.message));
 setInterval(()=>{
- if(!document.hidden&&D&&!busy&&!dialog.open&&['dashboard','bookings'].includes(page))refresh(true).catch(error);
+ if(!demo&&!document.hidden&&D&&!busy&&!dialog.open&&['dashboard','bookings'].includes(page))refresh(true).catch(error);
 },60000);

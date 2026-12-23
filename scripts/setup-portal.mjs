@@ -15,8 +15,8 @@ try {
   const key = token();
   const result = await db.query(`INSERT INTO people(name,email,position,roles,president,status,invite_hash,invite_until)
     VALUES('Lucas Hombecq',$1,'President',ARRAY['Executive Board'],true,'Invited',$2,now()+interval '24 hours')
-    ON CONFLICT (president) WHERE president DO UPDATE SET invite_hash=$2,invite_until=now()+interval '24 hours'
-    WHERE people.status='Invited' AND people.email=$1 RETURNING id`,[email,digest(key)]);
+    ON CONFLICT (president) WHERE president DO UPDATE SET email=$1,status='Invited',invite_hash=$2,invite_until=now()+interval '24 hours'
+    WHERE people.status IN ('Directory','Invited') AND (people.email IS NULL OR people.email=$1) RETURNING id`,[email,digest(key)]);
   await db.query('COMMIT');
   if (result.rowCount) console.log('Private one-time setup link (24 hours):',origin.origin+'/login#invite='+key);
   else console.log('Schema ready. President account already provisioned.');

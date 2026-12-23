@@ -33,3 +33,11 @@ In-app notifications and the internal 24-hour reminder work without mail credent
 Resend requires RESEND_API_KEY and MAIL_FROM for a verified sender. Set PRESIDENT_NOTIFICATION_EMAIL to route alerts to a different address. Google Calendar requires GOOGLE_CALENDAR_ID and GOOGLE_SERVICE_ACCOUNT_JSON for a dedicated calendar with event write access. Calendar entries contain only a private recording reference and times. Enable integrations only after checking recipients and testing delivery on a private calendar.
 
 For email reminders and retrying failed external deliveries, set a long random CRON_SECRET and schedule authenticated GET requests to /api/portal?worker=1 with the Authorization header set to Bearer followed by that secret every few minutes. The worker must run on the intended deployment. No schedule is provisioned automatically. Check the retries count in Settings. Existing requests are not backfilled when enabling a new integration.
+
+## Read-only design preview
+
+The dedicated portal-preview Vercel branch also ships /portal/preview.html, a visual walkthrough using entirely fictional members, recordings and equipment. Switch between President and Member at the top. All mutations are blocked before fetch, and the demonstration cannot sign in to a real account or generate a real confirmation. Production and other preview builds exclude the demonstration files. The actual portal remains invitation-only and all authorisation is enforced by the server.
+
+The 32 directory profiles in the Neon preview have no activated logins. The president profile may be prepared without an email or credential. Only when the president's activation is authorised, use the private setup procedure above to create a one-time invitation for that existing profile.
+
+To check the demonstration locally, install Python Playwright, start the dev server and run python tests/preview-browser.py. Use a disposable environment for authenticated browser tests.

@@ -21,19 +21,19 @@ export function count(value,max=10000){
 }
 export const manager=(user,kind)=>user.president || (['Studio','Block','Equipment'].includes(kind) &&
   can(user,kind==='Equipment'?'equipment':'studio'));
-export const canRequest=(user,kind)=>kind==='Appointment' || manager(user,kind) ||
+export const canRequest=(user,kind)=>['Appointment','Street Interview'].includes(kind) || manager(user,kind) ||
    (['Studio','Equipment'].includes(kind) && (can(user,'booking') || user.roles.some(role=>['Executive Board','Head of Show'].includes(role))));
 const optional=value=>string(value,'notes',2000,false);
 const minutesOfDay=date=>date.hour*60+date.minute;
 
 async function buildRequest(db,user,data,old) {
   const kind=old?.kind||data.kind;
-  check(['Studio','Block','Appointment','Equipment'].includes(kind),'Unknown request.',400);
+  check(['Studio','Block','Appointment','Equipment','Street Interview'].includes(kind),'Unknown request.',400);
   check(canRequest(user,kind),'You do not have permission to make this request.');
   const studio=kind==='Studio'||kind==='Block';
   const settings=await db.one('SELECT * FROM settings WHERE id=1');
   const start=london(data.date+' '+data.start);
-  const duration=kind==='Equipment'?null:count(data.duration,kind==='Appointment'?120:1440);
+  const duration=kind==='Equipment'?null:count(data.duration,['Appointment','Street Interview'].includes(kind)?120:1440);
   const end=kind==='Equipment'?london(data.returnDate+' '+data.returnTime):start.plus({minutes:duration});
   check(start.toMillis()>Date.now() && end>start,'Choose a future start and a later end.',400);
   const details={notes:optional(data.notes)};
@@ -50,6 +50,7 @@ async function buildRequest(db,user,data,old) {
     if(kind!=='Appointment') details.group=string(data.group,'show or division',150);
     if(kind!=='Equipment') details.title=string(data.title,'title');
   }
+  if(kind==='Street Interview')details.location=string(data.location,'location',200);
   if(kind==='Studio'){
     if(duration>120) details.extension=string(data.extension,'extended booking reason',1200);
     details.technical=optional(data.technical);
@@ -173,7 +174,7 @@ export async function schedule(db,user,data) {
     const notice=confirmed?label+'–'+DateTime.fromJSDate(row.ends,{zone}).toFormat('HH:mm')+' (London time)':label;
     // The requester receives an in-app receipt, not a submission email.
     // Reviewers still receive the request; approval/decline emails are unchanged.
-    const submission=data.action==='request' && row.status==='Pending' && ['Studio','Appointment'].includes(row.kind);
+    const submission=data.action==='request' && row.status==='Pending' && ['Studio','Appointment','Street Interview'].includes(row.kind);
     for(const id of new Set([president.id,row.owner,row.host].filter(Boolean)))
       await notify(db,id,saved.id,notice,confirmed?saved.revision:null,!(submission&&id===row.owner));
   }

@@ -2,18 +2,18 @@ import {$,esc,icon,button,solo,area,field,check,select,submit,form,modal,status,
 
 export const can=(user,p)=>user.president||user.permissions.includes(p);
 export const review=(u,r)=>u.president||u.id===r.host||((r.kind==='Studio'||r.kind==='Block')&&can(u,'studio'))||(r.kind==='Equipment'&&can(u,'equipment'));
-export const canRequest=(u,kind)=>kind==='Appointment'||u.president||
+export const canRequest=(u,kind)=>['Appointment','Street Interview'].includes(kind)||u.president||
   (kind==='Block'?can(u,'studio'):can(u,kind==='Equipment'?'equipment':'studio')||can(u,'booking')||
     u.roles.some(r=>['Executive Board','Head of Show'].includes(r)));
 const label=r=>r.details.title||r.equipment;
-const kindIcon={Equipment:'equipment',Studio:'mic',Appointment:'appointments',Block:'lock'};
+const kindIcon={Equipment:'equipment',Studio:'mic',Appointment:'appointments',Block:'lock','Street Interview':'mic'};
 const current=r=>r.status==='Collected'&&Date.parse(r.ends)<Date.now()?'Overdue':r.status;
 export const rows=(requests,msg='No requests yet.')=>requests.length?requests.map(r=>`<button class="entry" data-act="detail:${r.id}">
 <span class="disc">${icon(kindIcon[r.kind])}</span><span class="stretch"><b>${esc(label(r))}</b><small>${esc(r.requester)} · ${when(r)}</small></span>${status(current(r))}</button>`).join(''):empty(msg);
 export const open=r=>['Pending','Changes requested','Proposed'].includes(r.status);
 export function list(D,which){
  const items=D.requests.filter(r=>!which||r.kind===which).reverse();
- return `${title(which?'Appointments':'Requests',which?button('new:Appointment','Request appointment','primary','plus'):(canRequest(D.user,'Studio')?button('new:Studio','Request studio','primary','plus'):''))}
+ return `${title(which?'Appointments':'Requests',which?button('new:Appointment','Request appointment','primary','plus'):(canRequest(D.user,'Studio')?button('new:Studio','Request studio','primary','plus'):'')+button('new:Street Interview','Request street interviews','primary','plus'))}
  <div class="filters">${select('scope','View',['All','Awaiting review','My requests','Upcoming','Past'],'All')}
  ${select('state','Status',['Any status',...new Set(items.map(current))])}</div><section id="requests">${rows(items)}</section>`;
 }
@@ -27,7 +27,7 @@ export function detail(D,r){
  const d=r.details, u=D.user, admin=review(u,r), owner=u.id===r.owner, pending=open(r);
  const values=[
  ['Requested by',r.requester],['Show or division',d.group],['Meeting with',r.host_name],['Equipment',r.item?r.quantity+' × '+r.equipment:null],
- ['Purpose',d.purpose],['Extended booking',d.extension],['Technical needs',d.technical],['Notes',d.notes],
+ ['Location',d.location],['Purpose',d.purpose],['Extended booking',d.extension],['Technical needs',d.technical],['Notes',d.notes],
  ['Participants',d.participants?.map(p=>p.first+' '+p.last+(p.external?' (guest)':'')+' · '+p.email).join('\n')],
  ['Response',r.response],['Approved by',r.approver_name]
  ].filter(([,v])=>v);
@@ -73,21 +73,22 @@ export function participant(p={}){
 }
 export function requestForm(D,kind,r={},date,start){
  const d=r.details||{},u=D.user,S=D.settings;
- const studio=kind==='Studio',equipment=kind==='Equipment',meeting=kind==='Appointment',block=kind==='Block';
+ const studio=kind==='Studio',equipment=kind==='Equipment',meeting=kind==='Appointment',block=kind==='Block',street=kind==='Street Interview';
  const groups=[...u.shows,...u.teams];
  const length=r.id?(Date.parse(r.ends)-Date.parse(r.starts))/60000:block?S.closing-S.opening:studio?Math.min(90,S.closing-(start?mins(start):S.opening)):30;
  const extended=length>120;
  const initialDate=r.id?day(r.starts):date||shift(today(),1);
  const initialStart=r.id?time(r.starts):start||hh(block?S.opening:Math.max(600,S.opening));
- const times=`<div class="grid">${field('date',equipment?'Collection date':'Date',initialDate,'date')+field('start',equipment?'Collection time':'Start time',initialStart,'time',meeting?'required':'required step="1800"')}</div>`;
- const title=block?'Block studio':(r.id?'Edit ':'Request ')+({Studio:'studio booking',Equipment:'equipment',Appointment:'appointment'})[kind];
+ const times=`<div class="grid">${field('date',equipment?'Collection date':'Date',initialDate,'date')+field('start',equipment?'Collection time':'Start time',initialStart,'time',(meeting||street)?'required':'required step="1800"')}</div>`;
+ const title=block?'Block studio':(r.id?'Edit ':'Request ')+({Studio:'studio booking',Equipment:'equipment',Appointment:'appointment','Street Interview':'street interviews'})[kind];
  const fullName=u.name.split(/\s+/);
  const people=d.participants||[{first:fullName[0],last:fullName.slice(1).join(' '),email:u.email}];
  let body=`<p>${studio||block?esc(S.studio)+' · ':''}London time</p>`;
  if(meeting)body+=select('host','Meet with',D.board.filter(b=>b.id!==(r.owner||u.id)).map(b=>[b.id,b.name+' · '+(b.position||'Board')]),r.host);
  if(equipment)body+=`<div class="grid">${select('item','Equipment',D.equipment.filter(e=>e.active).map(e=>[e.id,e.name]),r.item)+field('quantity','Quantity',r.quantity||1,'number','min="1" required')}</div>`;
- if(studio||equipment)body+=field('group','Show or division',d.group||groups[0],'text','required list="groups"')+`<datalist id="groups">${groups.map(g=>`<option value="${esc(g)}"></option>`).join('')}</datalist>`;
- if(!equipment)body+=field('title',meeting?'Meeting subject':block?'Reason':'Recording title',d.title);
+ if(studio||equipment||street)body+=field('group','Show or division',d.group||groups[0],'text','required list="groups"')+`<datalist id="groups">${groups.map(g=>`<option value="${esc(g)}"></option>`).join('')}</datalist>`;
+ if(!equipment)body+=field('title',meeting?'Meeting subject':block?'Reason':street?'Interview topic':'Recording title',d.title);
+ if(street)body+=field('location','Interview location',d.location);
  if(!block)body+=area('purpose',meeting?'Reason for meeting':'Purpose',d.purpose,'required');
  body+=times;
  if(equipment)body+=`<div class="grid">${field('returnDate','Return date',r.id?day(r.ends):initialDate,'date')+field('returnTime','Return time',r.id?time(r.ends):'17:00','time','required step="1800"')}</div>`;

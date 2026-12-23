@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS equipment (
 );
 CREATE TABLE IF NOT EXISTS requests (
   id serial PRIMARY KEY,
-  kind text NOT NULL CHECK(kind IN ('Studio','Block','Equipment','Appointment')),
+  kind text NOT NULL CHECK(kind IN ('Studio','Block','Equipment','Appointment','Street Interview')),
   owner int NOT NULL REFERENCES people,
   host int REFERENCES people,
   item int REFERENCES equipment,
@@ -63,6 +63,9 @@ CREATE TABLE IF NOT EXISTS requests (
     (tstzrange(starts,ends,'[)') WITH &&)
     WHERE (kind IN ('Studio','Block') AND status IN ('Pending','Confirmed','Blocked'))
 );
+-- Allow the off-site editorial request type in existing portal databases.
+ALTER TABLE requests DROP CONSTRAINT IF EXISTS requests_kind_check,
+  ADD CONSTRAINT requests_kind_check CHECK(kind IN ('Studio','Block','Equipment','Appointment','Street Interview'));
 CREATE TABLE IF NOT EXISTS activity (
   id serial PRIMARY KEY, actor int REFERENCES people, person int REFERENCES people,
   request int REFERENCES requests, message text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()

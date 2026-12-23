@@ -56,3 +56,27 @@ test('submitting an appointment or studio request sends an in-app receipt only t
   if(originalFrom===undefined)delete process.env.MAIL_FROM;else process.env.MAIL_FROM=originalFrom;
  }
 });
+
+test('street interviews can be requested by any active member, require a location and never reserve studio or calendar',async()=>{
+ const writes=[];
+ let savedRow;
+ const db={one:async(sql,args)=>{
+  if(sql.startsWith('SELECT * FROM settings'))return {opening:480,closing:1320};
+  if(sql.startsWith('INSERT INTO requests')){
+   savedRow={id:501,kind:args[0],owner:args[1],host:args[2],item:args[3],quantity:args[4],starts:args[5],ends:args[6],status:args[7],details:args[8],revision:1};return savedRow;
+  }
+  if(sql.startsWith('SELECT * FROM requests'))return savedRow;
+  if(sql.startsWith('UPDATE requests'))return {...savedRow,status:'Confirmed',revision:2};
+  if(sql.includes('SELECT id FROM people'))return {id:32};
+  assert.fail(sql);
+ },all:async(sql,args)=>{writes.push({sql,args});return []}};
+ const member={id:33,president:false,roles:['Team Member'],permissions:[]};
+ const data={action:'request',kind:'Street Interview',date:new Date(Date.now()+48*3600000).toISOString().slice(0,10),start:'10:00',duration:'60',title:'Campus life',purpose:'Interviews',group:'News',location:'London campus'};
+ const result=await schedule(db,member,data);
+ assert.equal(result.kind,'Street Interview');assert.equal(result.status,'Pending');
+ assert.equal(savedRow.details.location,'London campus');assert.equal(savedRow.host,null);assert.equal(savedRow.item,null);
+ await assert.rejects(schedule(db,member,{...data,location:''}),e=>e.status===400);
+ await assert.rejects(schedule(db,member,{action:'decide',id:501,revision:1,status:'Confirmed'}),e=>e.status===403);
+ await schedule(db,{id:32,president:true},{action:'decide',id:501,revision:1,status:'Confirmed'});
+ assert.ok(!writes.some(w=>w.sql.includes("VALUES('calendar'")));
+});

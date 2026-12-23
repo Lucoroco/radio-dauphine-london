@@ -124,7 +124,7 @@ async function save(data){
  if(data.action==='signout'){location.replace('/members');return;}
  if(['login','activate'].includes(data.action)){key=null;location.replace('/dashboard');return;}
  dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
- if(data.action==='request'&&['Studio','Appointment'].includes(result.kind)&&result.status==='Pending'){
+ if(data.action==='request'&&['Studio','Appointment','Street Interview'].includes(result.kind)&&result.status==='Pending'){
   requestReceipt(result.kind,!!data.id);
   // A committed request is successful even if the following refresh fails.
   // Refresh independently; never reopen the submitted form or imply it failed.

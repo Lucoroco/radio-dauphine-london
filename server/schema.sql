@@ -18,6 +18,13 @@ CREATE TABLE IF NOT EXISTS people (
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK (status <> 'Active' OR (email IS NOT NULL AND password_hash IS NOT NULL))
 );
+-- Additive profile migration, safe to re-run.
+ALTER TABLE people
+  ADD COLUMN IF NOT EXISTS profile_age smallint,
+  ADD COLUMN IF NOT EXISTS profile_gender text,
+  ADD COLUMN IF NOT EXISTS profile_photo text,
+  ADD COLUMN IF NOT EXISTS profile_completed boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS must_change_password boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX IF NOT EXISTS sole_president ON people (president) WHERE president;
 CREATE TABLE IF NOT EXISTS sessions (
   token text PRIMARY KEY, person int REFERENCES people NOT NULL, expires timestamptz NOT NULL

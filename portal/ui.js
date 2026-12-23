@@ -42,6 +42,7 @@ export const submit=(text,action='')=>`<button type="submit" class="btn primary"
 export const form=(action,body,end)=>`<form data-action="${esc(action)}">${body}<div class="error" role="alert"></div><div class="actions">${end}</div></form>`;
 export const modal=(title,body)=>{
  const dialog=$('dialog');
+ delete dialog.dataset.onboarding;
  dialog.innerHTML=`<div class="row"><h2 id="modal-title">${esc(title)}</h2>${solo('close','Close','close')}</div>${body}`;
  if(!dialog.open)dialog.showModal();
  dialog.scrollTop=0;
@@ -57,5 +58,5 @@ export const empty=msg=>`<p class="empty">${esc(msg)}</p>`;
 export const title=(name,action='')=>`<div class="row heading"><h1>${esc(name)}</h1><div class="actions">${action}</div></div>`;
 export const role=p=>p.position||p.roles.join(' · ')||'RDL member';
 export const initials=p=>p.name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase();
-export const avatar=p=>`<span class="avatar">${esc(initials(p))}</span>`;
+export const avatar=p=>`<span class="avatar">${p.profile_photo?'<img alt="" src="'+esc(p.profile_photo)+'">':esc(initials(p))}</span>`;
 export const person=p=>`<span class="person">${avatar(p)}<span><b>${esc(p.name)}</b><small>${esc(role(p))}</small></span></span>`;

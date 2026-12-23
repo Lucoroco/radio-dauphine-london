@@ -1,5 +1,6 @@
 import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,short,time,today,shift,hh,london} from './ui.js';
 import {rows,open,review,can,calendar,inventory,item,requestForm,participant,updateFields,list,filterRequests,detail,propose} from './requests.js';
+import {profileWizard,profileAction,photoChange,passwordForm,accountModal} from './profile.js';
 import {directory,profile,editMember,manage,notifications,resources,settings,filterMembers} from './admin.js';
 
 const root=$('#app'),dialog=$('dialog');
@@ -51,6 +52,10 @@ function dashboard(){
 }
 function render(){
  const u=D.user;
+ if(u.must_change_password){
+   root.innerHTML=head()+`<main class="auth"><div class="credentials"><h2>Choose your new password</h2><p>Your temporary password must be changed before accessing your dashboard.</p>${passwordForm(false)}${button('logout','Sign out')}</div></main>`;
+   return;
+ }
  const views={dashboard,bookings:()=>calendar(D,date,daily),equipment:()=>inventory(D),appointments:()=>list(D,'Appointment'),requests:()=>list(D),notifications:()=>notifications(D),resources:()=>resources(D)};
  if(u.president)Object.assign(views,{admin:()=>directory(D),settings:()=>settings(D)});
  if(!Object.hasOwn(views,page)){
@@ -89,6 +94,7 @@ async function refresh(auto=false){
  if(changed){dialog.close();dialog.innerHTML='';D=current;page='dashboard';history.replaceState(null,'','/dashboard');render();flash('Signed-in account changed in another tab. Open a separate browser profile to use two accounts.');return;}
  if(auto&&(dialog.open||!D))return;
  if(auto&&JSON.stringify(current)===JSON.stringify(D))return;
+ if(auto&&current.user.must_change_password){D=current;render();return;}
  if(auto&&page==='admin'&&$('#directory')){D=current;filterMembers(D);return;}
  if(auto&&['requests','appointments'].includes(page)&&$('#requests')){
    const scope=$('[name=scope]').value,state=$('[name=state]').value;D=current;render();
@@ -97,6 +103,7 @@ async function refresh(auto=false){
  }
  const prev=$('.scroll')?.scrollTop;
  D=current;render();
+ if(!auto&&!D.user.must_change_password&&D.user.profile_completed===false&&!dialog.open)profileWizard(D.user,true);
  if($('.scroll')) {
    const currentSlot=$('.daily .Available:not(.tag)');
    if(prev!==undefined)$('.scroll').scrollTop=prev;
@@ -116,18 +123,17 @@ async function save(data){
  const result=await api(data);
  if(data.action==='signout'){location.replace('/members');return;}
  if(['login','activate'].includes(data.action)){key=null;location.replace('/dashboard');return;}
- dialog.close();dialog.innerHTML='';
+ dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
  await refresh();
  if(actor!==undefined&&D?.user.id!==actor)return;
  if(result.link){
   const reset=result.reset===true;
   const subject=reset?'Reset your RDL password':'Activate your RDL dashboard';
   const body=(reset?'A password reset has been requested for your Radio Dauphine London account.':'Welcome to the Radio Dauphine London Members Portal!')+'\n\nChoose your password using this private link (valid for 24 hours):\n'+result.link+'\n\nRadio Dauphine London';
-  const gmail='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(result.recipient)+'&su='+encodeURIComponent(subject);
   modal(reset?'Password reset email':'Dashboard invitation email',form('sendInvite:'+result.id,
-    `<p>Review and edit your email before sending. The private link expires in 24 hours and works once.</p>${field('recipient','To',result.recipient,'email','readonly')}${field('subject','Subject',subject,'text','required maxlength="140"')}${area('text','Message',body,'required maxlength="5000" rows="8"')}${field('invite','Private link',result.link,'text','readonly')}<small>${D.integrations.mail?'Send directly from this dashboard via RDL email.':'Direct email is awaiting configuration. You can copy the message and open Gmail in a new tab.'}</small>`,
-    (D.integrations.mail?submit('Send email'):'')+button('copyEmail','Copy email','','mail')+`<a class="btn" id="gmail-draft" href="${esc(gmail)}" target="_blank" rel="noopener noreferrer">Open Gmail</a>`+button('copy','Copy link'))+'<small id="copied" aria-live="polite"></small>');
- }else if(['saveMember','disable'].includes(data.action)){
+    `<p>Review and edit your email before sending. The private link expires in 24 hours and works once.</p>${field('recipient','To',result.recipient,'email','readonly')}${field('subject','Subject',subject,'text','required maxlength="140"')}${area('text','Message',body,'required maxlength="5000" rows="8"')}${field('invite','Private link',result.link,'text','readonly')}<small>${D.integrations.mail?'Send directly from this dashboard via RDL email.':'Direct sending is awaiting the RDL email connection. Your draft will stay here if sending fails.'}</small>`,
+    submit('Send email')+button('copyEmail','Copy email','','mail')+button('copy','Copy link'))+'<small id="copied" aria-live="polite"></small>');
+ }else if(['saveMember','disable','setTemporaryPassword'].includes(data.action)){
   page='admin';history.replaceState(null,'','/admin');render();profile(D,byId(D.members,result.id));
  }else if(result.message)flash(result.message);
 }
@@ -135,11 +141,13 @@ function payload(f,submitter){
  const fd=new FormData(f);
  const [action,arg,id]=f.dataset.action.split(':');
  const data={...Object.fromEntries(fd),action};
+ if(['setTemporaryPassword','changePassword'].includes(action)){if(data.password!==data.repeat)throw Error('The passwords do not match.');delete data.repeat;}
  if(action==='activate'){
   if(data.password!==data.repeat)throw Error('The passwords do not match.');
   data.key=key;delete data.repeat;
  }
  if(action==='saveMember'){
+   data.prepareInvite=submitter.value==='invite';
    for(const k of ['roles','permissions'])data[k]=fd.getAll(k);
    for(const k of ['shows','teams'])data[k]=data[k].split('/').map(s=>s.trim()).filter(Boolean);
  }
@@ -153,7 +161,6 @@ function payload(f,submitter){
   if(arg==='Studio'&&!data.participants.length)throw Error('Add at least one participant.');
  }
  if(action==='decide')data.status=submitter.value;
- if(action==='invite')data.send=submitter.value==='send';
  if(action==='wait'){data.starts=new Date(Number(arg)).toISOString();data.remove=id==='remove';}
  else if(action==='request'?id:arg)data.id=Number(action==='request'?id:arg);
  if(['request','decide'].includes(action)&&data.id)data.revision=byId(D.requests,data.id).revision;
@@ -175,18 +182,29 @@ document.addEventListener('click',async e=>{
  if(!target||target.disabled||busy)return;
  const [act,arg,val]=target.dataset.act.split(':');
  try{
-  if(act==='close'){dialog.close();dialog.innerHTML='';if(!demo&&page==='admin')await refresh(true);return;}
+  if(act==='close'){if(dialog.dataset.onboarding==='true'){busy=true;try{await profileAction('profileWizardSkipAll',save)}finally{busy=false}return;}dialog.close();dialog.innerHTML='';if(!demo&&page==='admin')await refresh(true);return;}
   if(act==='logout'){if(demo){location.assign('/members');return;} await save({action:'signout'});return;}
   if(act==='menu'){
     const expanded=$('aside').classList.toggle('expanded');
     target.setAttribute('aria-expanded',expanded);target.innerHTML=icon(expanded?'close':'menu');return;
   }
-  if(act==='me')return modal(D.user.name,`<p>${esc(D.user.email)}</p><p>${esc([...D.user.roles,...D.user.teams,...D.user.shows].join(' · '))}</p>${button('logout','Sign out','','logout')}`);
+  if(act==='me')return accountModal(D.user);
+  if(act==='editOwnProfile')return profileWizard(D.user,false);
+  if(act==='changeOwnPassword')return modal('Change password',passwordForm(false));
+  if(act==='setTemporaryPassword')return modal('Set temporary password',passwordForm(true,byId(D.members,arg)));
+  if(act==='revealPassword'){const field=target.parentElement.querySelector('input');field.type=field.type==='password'?'text':'password';target.textContent=field.type==='password'?'Show':'Hide';return;}
+  if(act.startsWith('profileWizard')){busy=true;try{await profileAction(act,save)}finally{busy=false}return;}
   if(act==='refreshMembers'){await refresh(true);return;}
   if(act==='retryDelivery'){await save({action:'retryDelivery'});return;}
   if(act==='member')editMember(byId(D.members,arg));
   if(act==='profile')profile(D,byId(D.members,arg));
-  if(['emailMember','invite','disable'].includes(act))manage(act,byId(D.members,arg),D.integrations.mail);
+  if(act==='invite'){
+   const p=byId(D.members,arg);
+   if(['Active','Invited'].includes(p.status))manage(act,p,D.integrations.mail);
+   else {busy=true;try{await save({action:'invite',id:p.id})}finally{busy=false}}
+   return;
+  }
+  if(['emailMember','disable'].includes(act))manage(act,byId(D.members,arg),D.integrations.mail);
   if(act==='copyEmail'){
    const input=$('[name=text]');input.select();
    try{await navigator.clipboard.writeText(input.value);$('#copied').textContent='Email copied. Paste it into Gmail.'}catch{$('#copied').textContent='Copy the selected message manually.'}
@@ -226,13 +244,13 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('input',e=>{
  if(e.target.closest('dialog')){
-  if(e.target.name==='subject'&&$('#gmail-draft'))$('#gmail-draft').href='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent($('[name=recipient]').value)+'&su='+encodeURIComponent(e.target.value);
   return updateFields(D,e.target.name);
  }
  if($('#directory'))filterMembers(D);
  if($('#requests'))filterRequests(D,page==='appointments'?'Appointment':null);
 });
-dialog.addEventListener('cancel',()=>{dialog.innerHTML=''});
+document.addEventListener('change',async e=>{if(e.target.name==='profilePhoto'){try{await photoChange(e.target)}catch(err){error(err)}}});
+dialog.addEventListener('cancel',e=>{if(dialog.dataset.onboarding==='true'){e.preventDefault();return;}dialog.innerHTML=''});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 if(demo){
  import('./demo-data.js').then(({sampleWorkspace})=>{D=sampleWorkspace(demoRole==='member');render()}).catch(e=>{root.textContent='Preview unavailable.'});

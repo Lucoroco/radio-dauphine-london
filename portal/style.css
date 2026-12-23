@@ -196,3 +196,13 @@ dd{margin:0}
 
 .sample-login{display:inline-block;font-size:.81rem;font-weight:650;text-decoration:underline;text-underline-offset:2px;margin-top:3px}
 @media(max-width:540px){.sample-banner{flex-wrap:wrap}}
+.avatar{overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}
+.profile-summary{display:flex;align-items:center;gap:12px}.profile-summary .avatar{width:64px;height:64px}
+.password-field{display:flex;gap:8px;align-items:center}.password-field input{min-width:0;flex:1}
+.wizard-step{animation:profile-in .28s ease both}.wizard-progress{display:flex;gap:6px;margin:12px 0 20px}.wizard-progress i{height:4px;flex:1;border-radius:4px;background:#dce4f2}.wizard-progress i.done{background:var(--blue)}
+.wizard-welcome{text-align:center}.wizard-welcome .avatar,.wizard-photo .avatar{width:88px;height:88px;font-size:1.6rem}
+.wizard-photo{display:grid;justify-items:center;gap:12px}.wizard-photo label{width:100%}
+@keyframes profile-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.calendar-cell{display:grid;gap:3px;align-self:stretch}.calendar-cell>button{width:100%}
+.calendar .appointment-marker,.meeting-tag{background:#e5e9ff;color:#25358d;border:1px solid #aeb9ee}
+.calendar .appointment-marker{font-size:.68rem;min-height:24px;padding:3px 1px}

@@ -37,6 +37,7 @@ export default async function handle(req,res){
       const pdf=url.searchParams.get('confirmation');
       const result=await transaction(async db=>{
         const user=await session(db,key);
+        if(pdf)check(!user.must_change_password,'Change your temporary password first.',403);
         return pdf?confirmation(db,user,Number(pdf)):overview(db,user);
       },false);
       if(!pdf) return json(result);
@@ -57,11 +58,9 @@ export default async function handle(req,res){
     if(data.action==='signout') setLogin(res,'');
     if(data.action==='sendInvite'){
       check(await sendInvitation(result.recipient,result.invite,{subject:result.subject,text:result.text}),
-        'Email was not accepted by Resend. Check the email connection or copy the draft into Gmail.',502);
+        'Email was not accepted by Resend. Check the RDL email connection and try again. Your draft is still available.',502);
       return json({message:'Invitation email accepted for delivery.'});
     }
-    if(data.action==='invite' && data.send===true && result.link && result.recipient)
-      result.mailSent=await sendInvitation(result.recipient,result.link);
     if(['request','decide','emailMember','retryDelivery'].includes(data.action)) {
       try { await deliver(result.id&&['request','decide'].includes(data.action)?result.id:null,data.action==='retryDelivery'); } catch { console.warn('Pending delivery will be retried.'); }
     }

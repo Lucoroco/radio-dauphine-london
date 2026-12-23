@@ -25,11 +25,12 @@ export function editMember(p={roles:[],shows:[],teams:[],permissions:[]}){
  ${field('teams','Divisions',p.teams.join(' / '),'text','placeholder="Separate with /"')}
  ${field('shows','Shows',p.shows.join(' / '),'text','placeholder="Separate with /"')}
  ${p.president?'':`<h3>Extra permissions</h3>${Object.entries(grants).map(([v,k])=>check('permissions',k,p.permissions.includes(v),v)).join('')}`}`;
- modal(p.id?'Edit member':'Add member',form('saveMember:'+(p.id||''),project,submit('Save member')));
+ modal(p.id?'Edit member':'Add member',form('saveMember:'+(p.id||''),project,submit('Save member')+(!p.id?submit('Save & prepare invitation','invite'):'')));
 }
 export function profile(D,p){
  const actions=button('member:'+p.id,'Edit profile')+
- (p.president?'':(eligible(p)?button('invite:'+p.id,p.status==='Active'?'Reset password':p.status==='Invited'?'Renew invitation':'Create dashboard','primary','lock'):'')+
+ (p.president?'':(eligible(p)?button('invite:'+p.id,p.status==='Active'?'Send reset link':p.status==='Invited'?'Renew invitation':'Create dashboard','primary','lock'):'')+
+ (eligible(p)?button('setTemporaryPassword:'+p.id,'Set temporary password','','lock'):'')+
  (['Active','Invited'].includes(p.status)?button('disable:'+p.id,'Disable account','danger'):'')+
  (p.email&&D.integrations.mail?button('emailMember:'+p.id,'Send an email','','mail'):''));
  const history=D.activity.filter(a=>[a.person,a.actor].includes(p.id));

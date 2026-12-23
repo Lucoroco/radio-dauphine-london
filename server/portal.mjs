@@ -1,8 +1,9 @@
 import {check,digest} from './db.mjs';
-import {publicFields,manageMember,string,can} from './members.mjs';
+import {publicFields,manageMember,string,can,updateOwnProfile,changeOwnPassword} from './members.mjs';
 import {schedule,count,clock,peak,manager,canRequest} from './requests.mjs';
 
 export async function overview(db,user) {
+  if(user.must_change_password)return {user};
   const members=user.president?await db.all('SELECT '+publicFields+' FROM people ORDER BY name'):[];
   const board=await db.all(`SELECT id,name,position FROM people WHERE status='Active' AND
     (president OR 'Executive Board'=ANY(roles)) ORDER BY president DESC,name`);
@@ -43,7 +44,10 @@ export async function change(db,user,data,origin,key) {
     await db.all('DELETE FROM sessions WHERE token=$1',[digest(key)]);
     return {};
   }
-  if(['saveMember','invite','sendInvite','disable','emailMember'].includes(action)) return manageMember(db,user,data,origin);
+  if(action==='changePassword')return changeOwnPassword(db,user,data,key);
+  check(!user.must_change_password,'Change your temporary password first.',403);
+  if(action==='saveProfile')return updateOwnProfile(db,user,data);
+  if(['saveMember','invite','sendInvite','disable','emailMember','setTemporaryPassword'].includes(action)) return manageMember(db,user,data,origin);
   if(['request','decide'].includes(action)) return schedule(db,user,data);
   if(action==='read'){
     await db.all('UPDATE notifications SET seen=$1 WHERE person=$2 AND created_at<=now() AND ($3::int IS NULL OR id=$3)',

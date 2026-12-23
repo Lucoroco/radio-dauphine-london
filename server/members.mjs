@@ -13,7 +13,7 @@ export function emailAddress(value) {
   return email;
 }
 export async function session({one},key) {
-  const user = key && await one(`SELECT ${publicFields} FROM people WHERE id=(
+  const user = key && await one(`SELECT ${publicFields},profile_age,profile_gender,profile_photo,profile_completed,must_change_password FROM people WHERE id=(
     SELECT person FROM sessions WHERE token=$1 AND expires>now()) AND status='Active'`,[digest(key)]);
   check(user,'Sign in to continue.',401);
   return user;
@@ -41,7 +41,7 @@ export async function signIn(data,ip) {
   }
   return transaction(async ({one,all})=>{
     const account=invite
-      ? await one(`UPDATE people SET password_hash=$1,status='Active',invite_hash=null,invite_until=null
+      ? await one(`UPDATE people SET password_hash=$1,status='Active',invite_hash=null,invite_until=null,must_change_password=false
         WHERE invite_hash=$2 AND invite_until>now() AND status='Invited' RETURNING id`,[hash,secret])
       : await one("SELECT id FROM people WHERE id=$1 AND email=$2 AND password_hash=$3 AND status='Active'",
           [existing.id,email,existing.password_hash]);
@@ -93,6 +93,12 @@ export async function manageMember(db,user,data,origin) {
     if(data.action==='disable'){
       await revokeAccess(db,profile.id,'Disabled');
       message='Account disabled';
+    } else if(data.action==='setTemporaryPassword'){
+      check(profile.email && profile.roles.length,'Add a login email and role first.',400);
+      const hash=await passwordHash(data.password);
+      await db.all('DELETE FROM sessions WHERE person=$1',[profile.id]);
+      await db.all("UPDATE people SET password_hash=$1,invite_hash=null,invite_until=null,status='Active',must_change_password=true WHERE id=$2",[hash,profile.id]);
+      message='Temporary password set · previous sessions ended';
     } else if(data.action==='invite') {
       check(profile.email && profile.roles.length, 'Add a verified login email and a role first.',400);
       reset=profile.status==='Active';
@@ -103,7 +109,7 @@ export async function manageMember(db,user,data,origin) {
       recipient=profile.email;
       message=reset?'Password reset link created':'One-time dashboard invitation created';
     } else if(data.action==='sendInvite'){
-      check(process.env.RESEND_API_KEY && process.env.MAIL_FROM,'Email delivery is not configured.',409);
+      check(process.env.RESEND_API_KEY && process.env.MAIL_FROM,'Email delivery is not connected. Configure RESEND_API_KEY and MAIL_FROM in Vercel.',409);
       const invite=string(data.invite,'private link',500);
       const code=invite.split('#invite=')[1];
       check(code && /^[a-f0-9]{64}$/.test(code) && invite===origin+'/login#invite='+code, 'Invalid invitation link.',400);
@@ -113,7 +119,7 @@ export async function manageMember(db,user,data,origin) {
       return {id:profile.id, recipient:profile.email, subject, text, invite};
     } else {
       check(data.action==='emailMember' && profile.email && process.env.RESEND_API_KEY && process.env.MAIL_FROM,
-        'Email delivery is not configured.',409);
+        'Email delivery is not connected. Configure RESEND_API_KEY and MAIL_FROM in Vercel.',409);
       const subject=string(data.subject,'subject',140);
       check(!/[\r\n]/.test(subject),'Invalid subject.',400);
       await db.all(`INSERT INTO jobs(kind,person,payload) VALUES('direct',$1,$2)`,
@@ -122,9 +128,34 @@ export async function manageMember(db,user,data,origin) {
     }
   }
   await db.all('INSERT INTO activity(actor,person,message) VALUES($1,$2,$3)',[user.id,profile.id,message]);
+  if(data.action==='saveMember'&&data.prepareInvite===true)return manageMember(db,user,{action:'invite',id:profile.id},origin);
   return {link,recipient,message,reset,id:profile.id};
 }
 async function revokeAccess(db,id,status) {
   await db.all('DELETE FROM sessions WHERE person=$1',[id]);
-  await db.all('UPDATE people SET password_hash=null,invite_hash=null,invite_until=null,status=$2 WHERE id=$1',[id,status]);
+  await db.all('UPDATE people SET password_hash=null,invite_hash=null,invite_until=null,must_change_password=false,status=$2 WHERE id=$1',[id,status]);
+}
+
+export async function updateOwnProfile(db,user,data){
+  const age=data.age===''||data.age==null?null:Number(data.age);
+  check(age===null||(Number.isInteger(age)&&age>=13&&age<=120),'Enter a valid age or leave blank.',400);
+  const gender=data.gender||null;
+  check(gender===null||['Female','Male','Non-binary','Other','Prefer not to say'].includes(gender),'Invalid gender.',400);
+  let photo=data.photo||null;
+  if(photo){
+    check(typeof photo==='string'&&photo.length<=48000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo),'Choose a smaller JPEG photo.',400);
+    const bytes=Buffer.from(photo.split(',')[1],'base64');
+    check(bytes.length>=4&&bytes[0]===255&&bytes[1]===216&&bytes.at(-2)===255&&bytes.at(-1)===217,'Invalid JPEG photo.',400);
+  }
+  await db.all('UPDATE people SET profile_age=$1,profile_gender=$2,profile_photo=$3,profile_completed=true WHERE id=$4',[age,gender,photo,user.id]);
+  return {message:'Profile saved'};
+}
+export async function changeOwnPassword(db,user,data,key){
+  const account=await db.one('SELECT password_hash FROM people WHERE id=$1',[user.id]);
+  check(await matches(data.current,account.password_hash),'Incorrect current password.',400);
+  check(data.current!==data.password,'Choose a different password.',400);
+  const hash=await passwordHash(data.password);
+  await db.all('UPDATE people SET password_hash=$1,must_change_password=false WHERE id=$2',[hash,user.id]);
+  await db.all('DELETE FROM sessions WHERE person=$1 AND token<>$2',[user.id,digest(key)]);
+  return {message:'Password changed'};
 }

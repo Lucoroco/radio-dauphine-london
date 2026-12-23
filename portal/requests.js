@@ -123,6 +123,7 @@ const localKey=(date,t)=>date+'T'+t;
 export function calendar(D,focus,daily){
  const S=D.settings,from=shift(focus,-((new Date(focus+'T12:00Z').getUTCDay()+6)%7));
  const dates=daily?[focus]:Array.from({length:7},(_,i)=>shift(from,i));
+ const meetings=D.requests.filter(r=>r.kind==='Appointment'&&r.status==='Confirmed'&&day(r.starts)<=dates.at(-1)&&day(r.ends)>=dates[0]);
  const busy=new Map();
  for(const s of D.slots){
    if(day(s.starts)<dates[0]||day(s.starts)>dates.at(-1))continue;
@@ -138,14 +139,15 @@ export function calendar(D,focus,daily){
      const key=localKey(date,t),info=busy.get(key),state=key<=now?'Unavailable':info?.status||'Available';
      const mine=D.requests.find(r=>['Studio','Block'].includes(r.kind)&&['Blocked','Confirmed','Pending'].includes(r.status)&&day(r.starts)===date&&time(r.starts)<=t&&time(r.ends)>t);
      const act=mine?'detail:'+mine.id:!canRequest(D.user,'Studio')?'':state==='Available'?'slot:'+date+':'+i:['Pending','Confirmed'].includes(state)?'wait:'+Date.parse(info.starts):'';
-     table+=`<button data-act="${act}" ${act?'':'disabled'} class="${state}" aria-label="${date} ${t} ${state}">${mine?'View':state==='Available'?(act?'+':'Free'):state==='Unavailable'?'':state}</button>`;
+     const appointments=meetings.filter(r=>day(r.starts)===date&&mins(time(r.starts))>=i&&mins(time(r.starts))<i+30);
+     table+=`<div class="calendar-cell"><button data-act="${act}" ${act?'':'disabled'} class="${state}" aria-label="${date} ${t} ${state}">${mine?'View':state==='Available'?(act?'+':'Free'):state==='Unavailable'?'':state}</button>${appointments.map(r=>`<button class="appointment-marker" data-act="detail:${r.id}" aria-label="Appointment ${time(r.starts)}">Meeting ${time(r.starts)}</button>`).join('')}</div>`;
    }
  }
- const meetings=D.requests.filter(r=>r.kind==='Appointment'&&r.status==='Confirmed'&&day(r.starts)<=dates.at(-1)&&day(r.ends)>=dates[0]);
+
  const controls=solo('prev','Previous period','back')+button('today','Today')+solo('next','Next period','arrow');
  return title('RDL calendar',(can(D.user,'studio')?button('new:Block','Block time','','lock'):'')+(canRequest(D.user,'Studio')?button('new:Studio','Request studio','primary','plus'):''))+
  `<p>${esc(S.studio)} · London time · <span class="hours">${hh(S.opening)} - ${hh(S.closing)}</span></p><section>
  <div class="row"><div class="actions">${controls}</div><b>${short(dates[0])}${daily?'':' - '+short(dates.at(-1))}</b><div class="actions">${button('toggle',daily?'Week view':'Day view')}</div></div>
- <div class="legend">${['Available','Pending','Confirmed','Blocked','Unavailable'].map(status).join('')}</div>
- <div class="scroll">${table}</div></section><section><div class="row"><h2>Confirmed appointments</h2>${button('new:Appointment','Request appointment','','plus')}</div>${rows(meetings,'No confirmed appointments in this period.')}</section><section><h2>Studio requests</h2>${rows(D.requests.filter(r=>['Studio','Block'].includes(r.kind)))}</section>`;
+ <div class="legend">${['Available','Pending','Confirmed','Blocked','Unavailable'].map(status).join('')}<span class="tag meeting-tag">Appointment</span></div>
+ <div class="scroll">${table}</div></div></section><section><div class="row"><h2>Confirmed appointments</h2>${button('new:Appointment','Request appointment','','plus')}</div>${rows(meetings,'No confirmed appointments in this period.')}</section><section><h2>Studio requests</h2>${rows(D.requests.filter(r=>['Studio','Block'].includes(r.kind)))}</section>`;
 }

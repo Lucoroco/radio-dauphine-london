@@ -69,7 +69,7 @@ async function refresh(auto=false){
  const attempt=++serial;
  const current=await api();
  if(attempt!==serial||auto&&(dialog.open||!D||!['bookings','dashboard'].includes(page)))return;
- if(auto&&JSON.stringify(current)===JSON.stringify(D))return;
+ if(auto&&page!=='bookings'&&JSON.stringify(current)===JSON.stringify(D))return;
  const prev=$('.scroll')?.scrollTop;
  D=current;render();
  if($('.scroll')) {
@@ -86,6 +86,7 @@ function error(e){
  }else flash(e.message);
 }
 async function save(data){
+ ++serial;
  const result=await api(data);
  if(data.action==='signout'){location.replace('/members');return;}
  if(['login','activate'].includes(data.action)){key=null;location.replace('/dashboard');return;}
@@ -108,7 +109,7 @@ function payload(f,submitter){
  }
  if(action==='saveMember'){
    for(const k of ['roles','permissions'])data[k]=fd.getAll(k);
-   for(const k of ['shows','teams'])data[k]=data[k].split(',').map(s=>s.trim()).filter(Boolean);
+   for(const k of ['shows','teams'])data[k]=data[k].split('/').map(s=>s.trim()).filter(Boolean);
  }
  if(action==='request'){
   data.kind=arg;
@@ -188,6 +189,7 @@ document.addEventListener('input',e=>{
  if($('#directory'))filterMembers(D);
  if($('#requests'))filterRequests(D,page==='appointments'?'Appointment':null);
 });
+dialog.addEventListener('cancel',()=>{dialog.innerHTML=''});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 if(key)login();
 else refresh().catch(e=>login(e.status===401?'':e.message));

@@ -1,5 +1,5 @@
 import {transaction} from './db.mjs';
-import {notify} from './requests.mjs';
+
 import {GoogleAuth} from 'google-auth-library';
 
 async function syncCalendar(job) {
@@ -16,7 +16,7 @@ async function syncCalendar(job) {
     catch(error){ if(![404,410].includes(error.response?.status)) throw error; }
     return;
   }
-  const body={summary:'RDL · Studio recording #'+request.id,visibility:'private',
+  const body={status:'confirmed',summary:'RDL · Studio recording #'+request.id,visibility:'private',
     start:{dateTime:request.starts.toISOString()},end:{dateTime:request.ends.toISOString()}};
   try { await send('PUT','/'+id,body); }
   catch(error){
@@ -35,7 +35,7 @@ async function sendEmail(job){
     headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json',
       'Idempotency-Key':'rdl-'+job.id},
     body:JSON.stringify({from:process.env.MAIL_FROM,to:[to],subject:job.payload.subject||'RDL · Request update',
-      text:job.payload.text||job.payload.message+'\n\n'+process.env.PORTAL_ORIGIN+'/dashboard'})
+      text:job.payload.text||job.payload.message+'\n\n'+(process.env.PORTAL_ORIGIN||'https://'+process.env.VERCEL_BRANCH_URL)+'/dashboard'})
   });
   if(!response.ok) throw Error('Email delivery failed');
 }
@@ -45,7 +45,8 @@ async function claim(){
     for(const job of reminders){
       const current=await db.one("SELECT id FROM requests WHERE id=$1 AND revision=$2 AND status='Confirmed' AND starts>now()",
         [job.request,job.revision]);
-      if(current) await notify(db,job.person,job.request,'Upcoming studio booking #'+job.request+' · check your recording time');
+      if(current) await db.all("INSERT INTO jobs(kind,person,request,payload) VALUES('mail',$1,$2,$3)",
+        [job.person,job.request,{message:'Upcoming studio booking #'+job.request+' · check your recording time'}]);
     }
     return db.all(`UPDATE jobs SET leased_until=now()+interval '2 minutes' WHERE id IN (
       SELECT id FROM jobs j WHERE due<=now() AND kind<>'reminder' AND (leased_until IS NULL OR leased_until<now())

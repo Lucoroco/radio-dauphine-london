@@ -30,7 +30,7 @@ async function buildRequest(db,user,data,old) {
   const studio=kind==='Studio'||kind==='Block';
   const settings=await db.one('SELECT * FROM settings WHERE id=1');
   const start=london(data.date+' '+data.start);
-  const duration=kind==='Equipment'?null:count(data.duration,1440);
+  const duration=kind==='Equipment'?null:count(data.duration,kind==='Appointment'?120:1440);
   const end=kind==='Equipment'?london(data.returnDate+' '+data.returnTime):start.plus({minutes:duration});
   check(start.toMillis()>Date.now() && end>start,'Choose a future start and a later end.',400);
   const details={notes:optional(data.notes)};
@@ -63,6 +63,7 @@ async function buildRequest(db,user,data,old) {
       AND status='Active' AND (president OR 'Executive Board'=ANY(roles))`,[host]),'Choose an active Board member.',400);
   }
   if(kind==='Equipment'){
+    clock(data.start);clock(data.returnTime);
     item=count(data.item,2147483647);
     quantity=count(data.quantity);
   }
@@ -169,7 +170,12 @@ export async function schedule(db,user,data) {
   }
   if(row.kind==='Studio'){
     await db.all("DELETE FROM jobs WHERE kind='reminder' AND request=$1",[saved.id]);
+    await db.all("DELETE FROM notifications WHERE request=$1 AND created_at>now()",[saved.id]);
     if(row.status==='Confirmed' && row.starts>Date.now()+86400000)
+      await db.all(`INSERT INTO notifications(person,request,message,created_at)
+        VALUES($1,$2,$3,$4::timestamptz-interval '24 hours')`,
+        [row.owner,saved.id,'Recording in 24 hours · '+DateTime.fromJSDate(row.starts,{zone}).toFormat('dd LLL yyyy HH:mm'),row.starts]);
+    if(process.env.MAIL_FROM && process.env.RESEND_API_KEY && row.status==='Confirmed' && row.starts>Date.now()+86400000)
       await db.all(`INSERT INTO jobs(kind,request,revision,person,due) VALUES('reminder',$1,$2,$3,$4::timestamptz-interval '24 hours')`,
         [saved.id,saved.revision,row.owner,row.starts]);
     if(process.env.GOOGLE_CALENDAR_ID && (old?.status==='Confirmed'||row.status==='Confirmed'))

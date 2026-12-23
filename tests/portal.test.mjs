@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DateTime} from 'luxon';
 import {randomUUID} from 'node:crypto';
-import {transaction,token,digest} from '../server/db.mjs';
+import {transaction,token} from '../server/db.mjs';
 import {change,overview} from '../server/portal.mjs';
 import {signIn,session} from '../server/members.mjs';
 import {confirmation} from '../server/confirmation.mjs';
@@ -91,6 +91,22 @@ test('portal integration in an isolated local database',{skip:!local},async t=>{
     const r=await perform(head,'request',{...data,kind:'Appointment',host:president.id});
     await perform(president,'decide',{id:r.id,status:'Proposed',revision:1,date,start:'14:30'});
     await perform(head,'decide',{id:r.id,status:'Confirmed',revision:2});
+  });
+  await t.test('directory profiles cannot obtain logins without an eligible role',async()=>{
+    const r=await perform(president,'saveMember',{...profile,email:'directory@example.test',roles:['Team Member']});
+    await denied(perform(president,'invite',{id:r.id}),400);
+  });
+  await t.test('scheduled notification cannot be read in advance',async()=>{
+    const s=await state(head);
+    assert.ok(!s.notifications.some(n=>n.message.includes('24 hours')));
+    const queued=await run(db=>db.one("SELECT count(*)::int AS num FROM notifications WHERE person=$1 AND created_at>now()",[head.id]));
+    assert.equal(queued.num,1);
+  });
+  await t.test('a member cannot read private details of another recording',async()=>{
+    await perform(president,'request',{...data,start:'16:00',title:'Private studio session'});
+    const s=await state(head);
+    assert.ok(!s.requests.some(r=>r.details.title==='Private studio session'));
+    assert.equal(s.slots.length,2);
   });
   await t.test('changing login email and disabling revoke sessions',async()=>{
     await perform(president,'saveMember',{...profile,id,email:'edited@rdl.test'});

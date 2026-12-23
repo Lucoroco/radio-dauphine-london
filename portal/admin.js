@@ -22,8 +22,8 @@ export function editMember(p={roles:[],shows:[],teams:[],permissions:[]}){
  ${p.email&&!p.president?'<small>Changing the email ends all sessions. Create a new login link after saving.</small>':''}
  ${field('position','Position',p.position,'text','placeholder="e.g. Head of News"')}
  <h3>Roles</h3><div class="grid">${roles.map(r=>check('roles',r,p.roles.includes(r),r)).join('')}</div>
- ${field('teams','Divisions',p.teams.join(', '),'text','placeholder="Separate with commas"')}
- ${field('shows','Shows',p.shows.join(', '),'text','placeholder="Separate with commas"')}
+ ${field('teams','Divisions',p.teams.join(' / '),'text','placeholder="Separate with /"')}
+ ${field('shows','Shows',p.shows.join(' / '),'text','placeholder="Separate with /"')}
  ${p.president?'':`<h3>Extra permissions</h3>${Object.entries(grants).map(([v,k])=>check('permissions',k,p.permissions.includes(v),v)).join('')}`}`;
  modal(p.id?'Edit member':'Add member',form('saveMember:'+(p.id||''),project,submit('Save member')));
 }
@@ -33,9 +33,9 @@ export function profile(D,p){
  (['Active','Invited'].includes(p.status)?button('disable:'+p.id,'Disable account','danger'):'')+
  (p.email&&D.integrations.mail?button('emailMember:'+p.id,'Send an email','','mail'):''));
  const history=D.activity.filter(a=>[a.person,a.actor].includes(p.id));
- const info=[p.email,p.roles.join(', '),p.teams.join(', '),p.shows.join(', '),p.permissions.map(k=>grants[k]).join(', ')].filter(Boolean).map(esc);
+ const info=[p.email,p.roles.join(', '),p.teams.join(' / '),p.shows.join(' / '),p.permissions.map(k=>grants[k]).join(', ')].filter(Boolean).map(esc);
  modal(p.name,`<div class="row"><b>${esc(role(p))}</b>${status(p.status)}</div><p>${info.join('<br>')}</p><div class="actions">${actions}</div>
- ${!eligible(p)?'<small>Add a login email and an eligible role to create a login.</small>':''}
+ ${!eligible(p)?'<small>Enter a login email and select a Board or Head role to create a login.</small>':''}
  <h3>Bookings, loans and meetings</h3>${rows(D.requests.filter(r=>r.owner===p.id||r.host===p.id))}
  <h3>Activity history</h3>${history.map(e=>`<p>${esc(e.message)}<small>${esc(e.actor_name)} · ${short(e.created_at)} · ${time(e.created_at)}</small></p>`).join('')||empty('No recent activity.')}`);
 }

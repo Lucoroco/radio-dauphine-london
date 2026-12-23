@@ -18,7 +18,7 @@ export async function overview(db,user) {
   const equipment=await db.all('SELECT * FROM equipment WHERE active OR $1 ORDER BY name',[user.president]);
   const loans=await db.all(`SELECT item,quantity,starts,ends,status FROM requests WHERE kind='Equipment'
     AND status IN ('Pending','Confirmed','Collected') AND (ends>now() OR status='Collected')`);
-  const notifications=await db.all('SELECT * FROM notifications WHERE person=$1 ORDER BY id DESC LIMIT 200',[user.id]);
+  const notifications=await db.all('SELECT * FROM notifications WHERE person=$1 AND created_at<=now() ORDER BY created_at DESC,id DESC LIMIT 200',[user.id]);
   const activity=user.president?await db.all(`SELECT a.*,p.name AS actor_name FROM activity a
     LEFT JOIN people p ON a.actor=p.id ORDER BY a.id DESC LIMIT 1000`):[];
   const integrations=user.president?{
@@ -38,7 +38,7 @@ export async function change(db,user,data,origin,key) {
   if(['saveMember','invite','disable','emailMember'].includes(action)) return manageMember(db,user,data,origin);
   if(['request','decide'].includes(action)) return schedule(db,user,data);
   if(action==='read'){
-    await db.all('UPDATE notifications SET seen=$1 WHERE person=$2 AND ($3::int IS NULL OR id=$3)',
+    await db.all('UPDATE notifications SET seen=$1 WHERE person=$2 AND created_at<=now() AND ($3::int IS NULL OR id=$3)',
       [!!data.seen,user.id,data.id||null]);
     return {};
   }

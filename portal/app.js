@@ -1,4 +1,4 @@
-import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,short,time,today,shift,hh,london} from './ui.js';
+import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,requestReceipt,short,time,today,shift,hh,london} from './ui.js';
 import {rows,open,review,can,calendar,inventory,item,requestForm,participant,updateFields,list,filterRequests,detail,propose} from './requests.js';
 import {profileWizard,profileAction,photoChange,passwordForm,accountModal} from './profile.js';
 import {directory,profile,editMember,manage,notifications,resources,settings,filterMembers} from './admin.js';
@@ -65,7 +65,7 @@ function render(){
  const unread=D.notifications.filter(n=>!n.seen).length;
  const sampleBanner=demo?`<div class="sample-banner"><div><b>Interactive preview</b><small>Fictional data · no changes saved</small><a class="sample-login" href="/login">Sign in to the real portal</a></div><div class="sample-switch"><a href="/portal/preview.html?section=dashboard&view=president" ${demoRole==='president'?'aria-current="true"':''}>President</a><a href="/portal/preview.html?section=dashboard&view=member" ${demoRole==='member'?'aria-current="true"':''}>Member</a></div></div>`:'';
  root.innerHTML=sampleBanner+head(`<a class="bell solo" href="${navPath('notifications')}" aria-label="Notifications, ${unread} unread">${icon('notifications')}${unread?'<i></i>':''}</a>
- <button class="bare profile" data-act="me">${person(u)}</button><button type="button" class="solo compact" data-act="menu" aria-label="Toggle navigation" aria-expanded="false">${icon('menu')}</button>`)+
+ <button class="bare profile" data-act="me" aria-label="My profile and account settings" title="My profile and account settings">${person(u)}</button><button type="button" class="solo compact" data-act="menu" aria-label="Toggle navigation" aria-expanded="false">${icon('menu')}</button>`)+
  `<div class="workspace"><aside><nav aria-label="Portal"><small>Workspace</small>${Object.keys(views).map(k=>(k==='admin'?'<small>Administration</small>':'')+link(k)).join('')}</nav>
  <a href="/">${icon('back')} Public site</a><button type="button" data-act="logout">${icon('logout')} Sign out</button></aside><main>${views[page]()}</main></div>`;
 }
@@ -124,6 +124,13 @@ async function save(data){
  if(data.action==='signout'){location.replace('/members');return;}
  if(['login','activate'].includes(data.action)){key=null;location.replace('/dashboard');return;}
  dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
+ if(data.action==='request'&&['Studio','Appointment'].includes(result.kind)&&result.status==='Pending'){
+  requestReceipt(result.kind,!!data.id);
+  // A committed request is successful even if the following refresh fails.
+  // Refresh independently; never reopen the submitted form or imply it failed.
+  refresh().catch(()=>{});
+  return;
+ }
  await refresh();
  if(actor!==undefined&&D?.user.id!==actor)return;
  if(result.link){
@@ -170,12 +177,14 @@ let busy=false;
 document.addEventListener('submit',async e=>{
  e.preventDefault();
  if(busy)return;
+ const label=e.submitter?.textContent;
  try{
   const data=payload(e.target,e.submitter);
   if(data.status==='Cancelled'&&!confirm('Cancel this request and release its reservation?'))return;
   busy=true;e.submitter.disabled=true;
+  if(data.action==='request'){e.submitter.textContent='Sending…';e.target.setAttribute('aria-busy','true');}
   await save(data);
- }catch(e){error(e)}finally{busy=false;e.submitter.disabled=false}
+ }catch(e){error(e)}finally{busy=false;if(e.submitter){e.submitter.disabled=false;e.submitter.textContent=label;}e.target.removeAttribute('aria-busy');}
 });
 document.addEventListener('click',async e=>{
  const target=e.target.closest('[data-act]');
@@ -193,7 +202,7 @@ document.addEventListener('click',async e=>{
   if(act==='changeOwnPassword')return modal('Change password',passwordForm(false));
   if(act==='setTemporaryPassword')return modal('Set temporary password',passwordForm(true,byId(D.members,arg)));
   if(act==='revealPassword'){const field=target.parentElement.querySelector('input');field.type=field.type==='password'?'text':'password';target.textContent=field.type==='password'?'Show':'Hide';return;}
-  if(act.startsWith('profileWizard')){busy=true;try{await profileAction(act,save)}finally{busy=false}return;}
+  if(act.startsWith('profileWizard')||act.startsWith('profileEditor')){busy=true;try{await profileAction(act,save)}finally{busy=false}return;}
   if(act==='refreshMembers'){await refresh(true);return;}
   if(act==='retryDelivery'){await save({action:'retryDelivery'});return;}
   if(act==='member')editMember(byId(D.members,arg));
@@ -249,7 +258,12 @@ document.addEventListener('input',e=>{
  if($('#directory'))filterMembers(D);
  if($('#requests'))filterRequests(D,page==='appointments'?'Appointment':null);
 });
-document.addEventListener('change',async e=>{if(e.target.name==='profilePhoto'){try{await photoChange(e.target)}catch(err){error(err)}}});
+document.addEventListener('change',async e=>{
+ if(e.target.name==='profilePhoto'&&!busy){
+   const controls=[...dialog.querySelectorAll('button')];busy=true;controls.forEach(b=>b.disabled=true);
+   try{await photoChange(e.target)}catch(err){error(err)}finally{busy=false;controls.forEach(b=>b.disabled=false);}
+ }
+});
 dialog.addEventListener('cancel',e=>{if(dialog.dataset.onboarding==='true'){e.preventDefault();return;}dialog.innerHTML=''});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 if(demo){

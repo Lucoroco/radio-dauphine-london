@@ -60,3 +60,13 @@ export const role=p=>p.position||p.roles.join(' · ')||'RDL member';
 export const initials=p=>p.name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase();
 export const avatar=p=>`<span class="avatar">${p.profile_photo?'<img alt="" src="'+esc(p.profile_photo)+'">':esc(initials(p))}</span>`;
 export const person=p=>`<span class="person">${avatar(p)}<span><b>${esc(p.name)}</b><small>${esc(role(p))}</small></span></span>`;
+
+export function requestReceipt(kind,updated=false){
+ const subject=kind==='Studio'?'studio booking':'appointment';
+ modal(updated?'Request updated':'Request sent',`<div class="request-receipt" role="status">
+ <svg class="receipt-check" viewBox="0 0 84 84" width="84" height="84" aria-hidden="true"><circle cx="42" cy="42" r="39" fill="#e1f6e8" stroke="#199557" stroke-width="2"/><path d="M25 42l11 11 23-25" fill="none" stroke="#14864a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>
+ <h3>${updated?'Your request has been updated.':'Your request has been sent successfully!'}</h3>
+ <p>Your ${subject} request is awaiting review. We'll get back to you soon.</p>
+ <span class="tag Pending">Pending approval</span>
+ <div class="actions">${button('close','Done','primary')}</div></div>`);
+}

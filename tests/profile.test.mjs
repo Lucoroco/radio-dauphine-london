@@ -44,3 +44,24 @@ test('confirmed appointments have a distinct calendar marker, independent of stu
  assert.match(html,/class="Available" aria-label="2027-01-20 10:00 Available"/);
  assert.match(html,/Confirmed appointments/);
 });
+test('profile editing opens one form with photo, age, gender and password action is available',async()=>{
+ const {accountModal,profileWizard,passwordForm}=await import('../portal/profile.js');
+ const dialog={dataset:{},open:false,showModal(){this.open=true}};
+ const prev=globalThis.document;globalThis.document={querySelector:s=>s==='dialog'?dialog:null};
+ try{
+  const user={name:'Demo Member',email:'demo@example.invalid',roles:[],teams:[],shows:[],profile_age:19,profile_gender:'Male'};
+  accountModal(user);assert.match(dialog.innerHTML,/Edit profile &amp; photo/);assert.match(dialog.innerHTML,/Change password/);
+  profileWizard(user,false);assert.match(dialog.innerHTML,/Edit my profile/);
+  assert.match(dialog.innerHTML,/name="profilePhoto"/);assert.match(dialog.innerHTML,/name="profileAge"[^>]+value="19"/);
+  assert.match(dialog.innerHTML,/Save changes/);assert.match(passwordForm(false),/No reset email is needed/);
+ }finally{globalThis.document=prev;}
+});
+test('successful pending request acknowledgement distinguishes submission from approval',async()=>{
+ const {requestReceipt}=await import('../portal/ui.js');
+ const dialog={dataset:{},open:false,showModal(){this.open=true}};
+ const prev=globalThis.document;globalThis.document={querySelector:s=>s==='dialog'?dialog:null};
+ try{
+  requestReceipt('Appointment');assert.match(dialog.innerHTML,/request has been sent successfully/i);assert.match(dialog.innerHTML,/Pending approval/);assert.match(dialog.innerHTML,/receipt-check/);assert.match(dialog.innerHTML,/appointment request is awaiting review/);
+  requestReceipt('Studio',true);assert.match(dialog.innerHTML,/Request updated/);assert.match(dialog.innerHTML,/studio booking request is awaiting review/);
+ }finally{globalThis.document=prev;}
+});

@@ -129,9 +129,9 @@ function decide(user,old,data){
   } else check(false,'Unsupported decision.',400);
   return row;
 }
-export async function notify(db,person,request,message,confirmationRevision=null) {
+export async function notify(db,person,request,message,confirmationRevision=null,email=true) {
   await db.all('INSERT INTO notifications(person,request,message) VALUES($1,$2,$3)',[person,request,message]);
-  if(confirmationRevision || (process.env.RESEND_API_KEY && process.env.MAIL_FROM))
+  if(email && (confirmationRevision || (process.env.RESEND_API_KEY && process.env.MAIL_FROM)))
     await db.all("INSERT INTO jobs(kind,person,request,revision,payload) VALUES('mail',$1,$2,$3,$4)",[person,request,confirmationRevision,{message,...(confirmationRevision?{subject:'RDL · '+message.split(' #')[0]+' confirmed',confirmation:true}:{})}]);
 }
 async function release(db,old) {
@@ -171,7 +171,11 @@ export async function schedule(db,user,data) {
   if(row.kind!=='Block'){
     const confirmed=row.status==='Confirmed' && old?.status!=='Confirmed';
     const notice=confirmed?label+'–'+DateTime.fromJSDate(row.ends,{zone}).toFormat('HH:mm')+' (London time)':label;
-    for(const id of new Set([president.id,row.owner,row.host].filter(Boolean))) await notify(db,id,saved.id,notice,confirmed?saved.revision:null);
+    // The requester receives an in-app receipt, not a submission email.
+    // Reviewers still receive the request; approval/decline emails are unchanged.
+    const submission=data.action==='request' && row.status==='Pending' && ['Studio','Appointment'].includes(row.kind);
+    for(const id of new Set([president.id,row.owner,row.host].filter(Boolean)))
+      await notify(db,id,saved.id,notice,confirmed?saved.revision:null,!(submission&&id===row.owner));
   }
   if(row.kind==='Studio'){
     await db.all("DELETE FROM jobs WHERE kind='reminder' AND request=$1",[saved.id]);
@@ -187,5 +191,5 @@ export async function schedule(db,user,data) {
   if(['Studio','Appointment'].includes(row.kind) && (old?.status==='Confirmed'||row.status==='Confirmed'))
     await db.all("INSERT INTO jobs(kind,request,revision) VALUES('calendar',$1,$2)",[saved.id,saved.revision]);
   await release(db,old);
-  return {id:saved.id,message:row.status==='Pending'?'Request submitted for approval.':label};
+  return {id:saved.id,kind:row.kind,status:row.status,message:row.status==='Pending'?'Request submitted for approval.':label};
 }

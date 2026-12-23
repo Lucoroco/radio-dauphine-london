@@ -25,6 +25,23 @@ async function syncCalendar(job) {
     await send('POST','',{id,...body});
   }
 }
+// A shared, public RDL logo (not a tracking image). Preserve the plain-text
+// alternative, escape edited text, and turn HTTPS links into clickable links.
+const htmlEscape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+export function brandedEmail(text){
+  const content=String(text).split(/(https:\/\/[^\s<>"']+)/g).map((part,i)=>{
+    const escaped=htmlEscape(part);
+    return i%2?'<a href="'+escaped+'" style="color:#173ad1;word-break:break-all">'+escaped+'</a>':escaped.replace(/\r?\n/g,'<br>');
+  }).join('');
+  return '<!doctype html><html lang="en"><body style="margin:0;padding:24px 12px;background:#f4f7fc;font-family:Arial,sans-serif;color:#102047">'+
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">'+
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #dce4ef;border-radius:16px">'+
+    '<tr><td style="padding:24px 28px;border-bottom:1px solid #dce4ef">'+
+    '<img src="https://rdl-dauphine.com/rdl-social.png" width="160" alt="Radio Dauphine London" style="display:block;width:160px;max-width:100%;height:auto"></td></tr>'+
+    '<tr><td style="padding:28px;font-size:16px;line-height:1.6;overflow-wrap:anywhere">'+content+'</td></tr>'+
+    '<tr><td style="padding:18px 28px;background:#f4f7fc;font-size:12px;color:#586884">Radio Dauphine London | Members Portal</td></tr>'+
+    '</table></td></tr></table></body></html>';
+}
 async function sendEmail(job){
   const person=await transaction(async ({one})=>{
     if(job.payload.confirmation && !await one("SELECT id FROM requests WHERE id=$1 AND revision=$2 AND status='Confirmed' AND ends>now()",[job.request,job.revision]))return null;
@@ -34,12 +51,13 @@ async function sendEmail(job){
   const direct=job.kind==='direct';
   if(direct ? person.email!==job.payload.recipient : person.status!=='Active') return;
   const to=person.email;
+  const text=job.payload.text||job.payload.message+'\n\n'+(process.env.PORTAL_ORIGIN||'https://'+process.env.VERCEL_BRANCH_URL)+'/dashboard';
   const response=await fetch('https://api.resend.com/emails',{
     method:'POST',signal:AbortSignal.timeout(6000),
     headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json',
       'Idempotency-Key':'rdl-'+job.id},
     body:JSON.stringify({from:process.env.MAIL_FROM,to:[to],subject:job.payload.subject||'RDL · Request update',
-      text:job.payload.text||job.payload.message+'\n\n'+(process.env.PORTAL_ORIGIN||'https://'+process.env.VERCEL_BRANCH_URL)+'/dashboard'})
+      text,html:brandedEmail(text)})
   });
   if(!response.ok) throw Error('Email delivery failed');
 }
@@ -48,12 +66,13 @@ async function sendEmail(job){
 export async function sendInvitation(recipient,link,draft){
   if(!process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return false;
   try {
+    const text=draft?.text||'Welcome to Radio Dauphine London!\n\nActivate your dashboard and choose your password using this private link (valid for 24 hours):\n'+link+'\n\nRadio Dauphine London';
     const response=await fetch('https://api.resend.com/emails',{
       method:'POST',signal:AbortSignal.timeout(6000),
       headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json',
         'Idempotency-Key':'rdl-invite-'+digest(link)},
       body:JSON.stringify({from:process.env.MAIL_FROM,to:[recipient],subject:draft?.subject||'Activate your RDL dashboard',
-        text:draft?.text||'Welcome to Radio Dauphine London!\n\nActivate your dashboard and choose your password using this private link (valid for 24 hours):\n'+link+'\n\nRadio Dauphine London'})
+        text,html:brandedEmail(text)})
     });
     return response.ok;
   } catch { return false; }

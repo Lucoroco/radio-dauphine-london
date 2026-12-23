@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sendInvitation} from '../server/delivery.mjs';
+import {sendInvitation,brandedEmail} from '../server/delivery.mjs';
 import {manageMember} from '../server/members.mjs';
 import {digest} from '../server/db.mjs';
 
@@ -25,6 +25,8 @@ test('invitation delivery is optional and never contacts the network during test
     assert.equal(await sendInvitation('member@example.invalid',link,draft),true);
     assert.equal(sent.subject,draft.subject);
     assert.equal(sent.text,draft.text);
+    assert.ok(sent.html.includes('https://rdl-dauphine.com/rdl-social.png'));
+    assert.ok(sent.html.includes('href="'+link+'"'));
     globalThis.fetch=async()=>({ok:false});
     assert.equal(await sendInvitation('member@example.invalid',link),false);
     globalThis.fetch=async()=>{throw Error('Mock failure');};
@@ -56,4 +58,12 @@ test('only the president can send an editable valid invitation to its original r
     if(key===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=key;
     if(from===undefined)delete process.env.MAIL_FROM;else process.env.MAIL_FROM=from;
   }
+});
+
+test('branded email escapes edited draft text and keeps HTTPS links clickable',()=>{
+  const html=brandedEmail('<script>alert(1)</script>\nhttps://example.invalid/path?x=1&y=2');
+  assert.ok(html.includes('&lt;script&gt;'));
+  assert.ok(!html.includes('<script>'));
+  assert.ok(html.includes('href="https://example.invalid/path?x=1&amp;y=2"'));
+  assert.ok(html.includes('alt="Radio Dauphine London"'));
 });

@@ -27,3 +27,32 @@ test('stale tab cannot perform a write under a different signed-in account',asyn
   await assert.rejects(change({}, {id:33,president:false},{action:'saveMember',actor:32},'https://example.invalid',''),e=>e.status===409);
   await assert.rejects(change({}, {id:33,president:false},{action:'retryDelivery',actor:33},'https://example.invalid',''),e=>e.status===403);
 });
+
+test('submitting an appointment or studio request sends an in-app receipt only to the requester',async()=>{
+ const originalKey=process.env.RESEND_API_KEY,originalFrom=process.env.MAIL_FROM;
+ process.env.RESEND_API_KEY='test';process.env.MAIL_FROM='test@example.invalid';
+ try{
+  for(const kind of ['Appointment','Studio']){
+   const writes=[];
+   const db={one:async(sql,args)=>{
+    if(sql.startsWith('SELECT * FROM settings'))return {opening:480,closing:1320};
+    if(sql.includes('SELECT id FROM people'))return {id:32};
+    if(sql.startsWith('INSERT INTO requests'))return {id:81,revision:1};
+    assert.fail(sql);
+   },all:async(sql,args)=>{writes.push({sql,args});return []}};
+   const tomorrow=new Date(Date.now()+48*3600000).toISOString().slice(0,10);
+   const result=await schedule(db,{id:33,president:false,roles:['Head of Show'],permissions:[]},{
+     action:'request',kind,date:tomorrow,start:'10:00',duration:'60',host:'32',
+     title:'Test session',purpose:'Test',group:'Test group',participants:[{first:'Test',last:'Member',email:'test@example.invalid'}]
+   });
+   assert.equal(result.status,'Pending');
+   assert.equal(result.kind,kind);
+   const recipients=writes.filter(w=>w.sql.includes("VALUES('mail'")).map(w=>w.args[0]);
+   assert.deepEqual(recipients,[32]);
+   assert.ok(writes.some(w=>w.sql.startsWith('INSERT INTO notifications')&&w.args[0]===33));
+  }
+ }finally{
+  if(originalKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=originalKey;
+  if(originalFrom===undefined)delete process.env.MAIL_FROM;else process.env.MAIL_FROM=originalFrom;
+ }
+});

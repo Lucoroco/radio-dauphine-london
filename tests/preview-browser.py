@@ -35,6 +35,12 @@ with sync_playwright() as pw:
         pg.get_by_label("Head of Team", exact=True).check()
         pg.get_by_role("button", name="Save member", exact=True).click()
         pg.locator("dialog .error").get_by_text("Preview only.", exact=False).wait_for()
+        pg.get_by_role("button", name="Close", exact=True).click()
+        pg.get_by_role("button", name="Sam Ellis", exact=False).click()
+        pg.get_by_role("button", name="Create dashboard", exact=True).click()
+        assert pg.get_by_text("Verify the recipient email", exact=False).is_visible()
+        pg.get_by_role("button", name="Create dashboard", exact=True).click()
+        pg.locator("dialog .error").get_by_text("Preview only.", exact=False).wait_for()
         assert not api_calls, "Demo interacted with the real portal API"
         assert not errors, errors
         print(f"Preview: read-only forms, permissions, 18 views and no API calls at {width}px")

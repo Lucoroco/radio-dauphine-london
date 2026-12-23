@@ -21,12 +21,15 @@ export function count(value,max=10000){
 }
 export const manager=(user,kind)=>user.president || (['Studio','Block','Equipment'].includes(kind) &&
   can(user,kind==='Equipment'?'equipment':'studio'));
+export const canRequest=(user,kind)=>kind==='Appointment' || manager(user,kind) ||
+   (['Studio','Equipment'].includes(kind) && (can(user,'booking') || user.roles.some(role=>['Executive Board','Head of Show'].includes(role))));
 const optional=value=>string(value,'notes',2000,false);
 const minutesOfDay=date=>date.hour*60+date.minute;
 
 async function buildRequest(db,user,data,old) {
   const kind=old?.kind||data.kind;
   check(['Studio','Block','Appointment','Equipment'].includes(kind),'Unknown request.',400);
+  check(canRequest(user,kind),'You do not have permission to make this request.');
   const studio=kind==='Studio'||kind==='Block';
   const settings=await db.one('SELECT * FROM settings WHERE id=1');
   const start=london(data.date+' '+data.start);

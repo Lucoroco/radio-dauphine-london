@@ -92,9 +92,27 @@ test('portal integration in an isolated local database',{skip:!local},async t=>{
     await perform(president,'decide',{id:r.id,status:'Proposed',revision:1,date,start:'14:30'});
     await perform(head,'decide',{id:r.id,status:'Confirmed',revision:2});
   });
-  await t.test('directory profiles cannot obtain logins without an eligible role',async()=>{
-    const r=await perform(president,'saveMember',{...profile,email:'directory@example.test',roles:['Team Member']});
-    await denied(perform(president,'invite',{id:r.id}),400);
+  await t.test('all members can activate; booking access is separate from dashboard access',async()=>{
+    const memberProfile={...profile,email:'directory@example.test',roles:['Team Member']};
+    const r=await perform(president,'saveMember',memberProfile);
+    assert.equal((await state(president)).members.find(m=>m.id===r.id).status,'Directory');
+    const invitation=await perform(president,'invite',{id:r.id});
+    assert.equal(invitation.recipient,memberProfile.email);
+    const memberKey=await signIn({...activation,key:invitation.link.split('=')[1]},'test');
+    const member=await run(db=>session(db,memberKey));
+    await denied(perform(member,'request',{...data,start:'20:00'}));
+    await denied(perform(member,'wait',{starts:(await state(head)).slots[0].starts}));
+    assert.equal((await state(member)).members.length,0);
+    await perform(president,'saveMember',{...memberProfile,id:r.id,permissions:['booking']});
+    const delegate=await run(db=>session(db,memberKey));
+    const req=await perform(delegate,'request',{...data,start:'20:00'});
+    await denied(perform(delegate,'decide',{id:req.id,status:'Confirmed',revision:1}));
+    await perform(delegate,'decide',{id:req.id,status:'Cancelled',revision:1});
+    await perform(president,'saveMember',{...memberProfile,id:r.id,permissions:[]});
+    const updated=await run(db=>session(db,memberKey));
+    await denied(perform(updated,'request',{...data,start:'20:00'}));
+    await perform(president,'disable',{id:r.id});
+    await denied(run(db=>session(db,memberKey)),401);
   });
   await t.test('scheduled notification cannot be read in advance',async()=>{
     const s=await state(head);

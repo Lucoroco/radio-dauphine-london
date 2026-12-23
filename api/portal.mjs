@@ -1,7 +1,7 @@
 import {check,PortalError,transaction} from '../server/db.mjs';
 import {session,signIn} from '../server/members.mjs';
 import {overview,change} from '../server/portal.mjs';
-import {deliver} from '../server/delivery.mjs';
+import {deliver,sendInvitation} from '../server/delivery.mjs';
 import {confirmation} from '../server/confirmation.mjs';
 
 const cookie='__Host-rdl';
@@ -55,6 +55,8 @@ export default async function handle(req,res){
     }
     const result=await transaction(async db=>change(db,await session(db,key),data,origin,key));
     if(data.action==='signout') setLogin(res,'');
+    if(data.action==='invite' && data.send===true && result.link && result.recipient)
+      result.mailSent=await sendInvitation(result.recipient,result.link);
     if(['request','decide','emailMember'].includes(data.action)) {
       try { await deliver(); } catch { console.warn('Pending delivery will be retried.'); }
     }

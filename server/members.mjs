@@ -65,17 +65,18 @@ export async function manageMember(db,user,data,origin) {
   check(user.president);
   let profile=data.id && await db.one('SELECT * FROM people WHERE id=$1',[data.id]);
   check(!data.id||profile,'Member not found.',404);
-  let message,link;
+  let message,link,recipient;
   if(data.action==='saveMember') {
     const name=string(data.name,'full name',120);
     const email=data.email ? emailAddress(data.email) : null;
     const position=string(data.position,'position',120,false);
     const roles=list(data.roles,['Executive Board','Head of Show','Head of Team','Team Member','Community Member','Active Member']);
-    const permissions=list(data.permissions,['studio','equipment','announcements']);
+    const permissions=list(data.permissions,['booking','studio','equipment','announcements']);
     const teams=list(data.teams), shows=list(data.shows);
     if(profile?.president) check(email===profile.email && roles.includes('Executive Board') && !permissions.length,
       'The president’s login and authority are protected.',400);
-    const revoke=profile && (email!==profile.email || !roles.some(r=>['Executive Board','Head of Show','Head of Team'].includes(r)));
+    check(roles.length, 'Select at least one role.',400);
+    const revoke=profile && email!==profile.email;
     const args=[name,email,position,roles,teams,shows,permissions];
     if(profile){
       if(revoke) await revokeAccess(db,profile.id,'Directory');
@@ -93,13 +94,13 @@ export async function manageMember(db,user,data,origin) {
       await revokeAccess(db,profile.id,'Disabled');
       message='Account disabled';
     } else if(data.action==='invite') {
-      check(profile.email && profile.roles.some(r=>['Executive Board','Head of Show','Head of Team'].includes(r)),
-        'Add an email and a Board or Head role first.',400);
+      check(profile.email && profile.roles.length, 'Add a verified login email and a role first.',400);
       await revokeAccess(db,profile.id,'Invited');
       const code=token();
       await db.all("UPDATE people SET invite_hash=$1,invite_until=now()+interval '24 hours' WHERE id=$2",[digest(code),profile.id]);
       link=origin+'/login#invite='+code;
-      message='One-time login link created';
+      recipient=profile.email;
+      message='One-time dashboard invitation created';
     } else {
       check(data.action==='emailMember' && profile.email && process.env.RESEND_API_KEY && process.env.MAIL_FROM,
         'Email delivery is not configured.',409);
@@ -111,7 +112,7 @@ export async function manageMember(db,user,data,origin) {
     }
   }
   await db.all('INSERT INTO activity(actor,person,message) VALUES($1,$2,$3)',[user.id,profile.id,message]);
-  return {link,message,id:profile.id};
+  return {link,recipient,message,id:profile.id};
 }
 async function revokeAccess(db,id,status) {
   await db.all('DELETE FROM sessions WHERE person=$1',[id]);

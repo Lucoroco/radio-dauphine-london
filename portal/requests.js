@@ -2,6 +2,9 @@ import {$,esc,icon,button,solo,area,field,check,select,submit,form,modal,status,
 
 export const can=(user,p)=>user.president||user.permissions.includes(p);
 export const review=(u,r)=>u.president||u.id===r.host||((r.kind==='Studio'||r.kind==='Block')&&can(u,'studio'))||(r.kind==='Equipment'&&can(u,'equipment'));
+export const canRequest=(u,kind)=>kind==='Appointment'||u.president||
+  (kind==='Block'?can(u,'studio'):can(u,kind==='Equipment'?'equipment':'studio')||can(u,'booking')||
+    u.roles.some(r=>['Executive Board','Head of Show'].includes(r)));
 const label=r=>r.details.title||r.equipment;
 const kindIcon={Equipment:'equipment',Studio:'mic',Appointment:'appointments',Block:'lock'};
 const current=r=>r.status==='Collected'&&Date.parse(r.ends)<Date.now()?'Overdue':r.status;
@@ -10,7 +13,7 @@ export const rows=(requests,msg='No requests yet.')=>requests.length?requests.ma
 export const open=r=>['Pending','Changes requested','Proposed'].includes(r.status);
 export function list(D,which){
  const items=D.requests.filter(r=>!which||r.kind===which).reverse();
- return `${title(which?'Appointments':'Requests',which?button('new:Appointment','Request appointment','primary','plus'):button('new:Studio','Request studio','primary','plus'))}
+ return `${title(which?'Appointments':'Requests',which?button('new:Appointment','Request appointment','primary','plus'):(canRequest(D.user,'Studio')?button('new:Studio','Request studio','primary','plus'):''))}
  <div class="filters">${select('scope','View',['All','Awaiting review','My requests','Upcoming','Past'],'All')}
  ${select('state','Status',['Any status',...new Set(items.map(current))])}</div><section id="requests">${rows(items)}</section>`;
 }
@@ -41,7 +44,7 @@ export function detail(D,r){
   if(r.status==='Collected')actions+=action('Returned','Mark returned','primary');
  }
  if(pending||['Blocked','Confirmed'].includes(r.status)){
-  if((admin&&!r.host||owner||u.president)&&Date.parse(r.starts)>Date.now())actions+=button('edit:'+r.id,'Edit');
+  if(canRequest(u,r.kind)&&(admin&&!r.host||owner||u.president)&&Date.parse(r.starts)>Date.now())actions+=button('edit:'+r.id,'Edit');
   if(admin||Date.parse(r.starts)>Date.now())actions+=action('Cancelled',r.kind==='Block'?'Unblock':'Cancel request','danger');
  }
  if(!D.demo&&u.president&&r.kind==='Studio'&&r.status==='Confirmed')actions+=`<a class="btn" href="/api/portal?confirmation=${r.id}">${icon('download')} Generate booking confirmation</a>`;
@@ -53,7 +56,7 @@ export function propose(r){
  modal('Propose a new time',form('decide:'+r.id,`<div class="grid">${field('date','Date',day(r.starts),'date')+field('start','London time',time(r.starts),'time')}</div>`+area('response','Message'),submit('Send proposal','Proposed')));
 }
 export function inventory(D){
- return title('Equipment', (D.user.president?button('item','Add equipment','','plus'):'')+button('new:Equipment','Request equipment','primary','plus'))+`<section><h2>Inventory</h2>`+
+ return title('Equipment', (D.user.president?button('item','Add equipment','','plus'):'')+ (canRequest(D.user,'Equipment')?button('new:Equipment','Request equipment','primary','plus'):''))+`<section><h2>Inventory</h2>`+
  (D.equipment.map(e=>{
  const out=D.loans.filter(l=>l.item===e.id&&(l.status==='Collected'||Date.parse(l.starts)<=Date.now())).reduce((s,l)=>s+l.quantity,0);
  return `<div class="entry"><span class="disc">${icon('equipment')}</span><span class="stretch"><b>${esc(e.name)}</b><small>${e.active?Math.max(0,e.quantity-out)+' of '+e.quantity+' available now':'Inactive'}</small></span>${D.user.president?button('item:'+e.id,'Edit'):''}</div>`;
@@ -134,12 +137,12 @@ export function calendar(D,focus,daily){
    for(const date of dates){
      const key=localKey(date,t),info=busy.get(key),state=key<=now?'Unavailable':info?.status||'Available';
      const mine=D.requests.find(r=>['Studio','Block'].includes(r.kind)&&['Blocked','Confirmed','Pending'].includes(r.status)&&day(r.starts)===date&&time(r.starts)<=t&&time(r.ends)>t);
-     const act=mine?'detail:'+mine.id:state==='Available'?'slot:'+date+':'+i:['Pending','Confirmed'].includes(state)?'wait:'+Date.parse(info.starts):'';
-     table+=`<button data-act="${act}" ${act?'':'disabled'} class="${state}" aria-label="${date} ${t} ${state}">${mine?'View':state==='Available'?'+':state==='Unavailable'?'':state}</button>`;
+     const act=mine?'detail:'+mine.id:!canRequest(D.user,'Studio')?'':state==='Available'?'slot:'+date+':'+i:['Pending','Confirmed'].includes(state)?'wait:'+Date.parse(info.starts):'';
+     table+=`<button data-act="${act}" ${act?'':'disabled'} class="${state}" aria-label="${date} ${t} ${state}">${mine?'View':state==='Available'?(act?'+':'Free'):state==='Unavailable'?'':state}</button>`;
    }
  }
  const controls=solo('prev','Previous period','back')+button('today','Today')+solo('next','Next period','arrow');
- return title('Studio bookings',(can(D.user,'studio')?button('new:Block','Block time','','lock'):'')+button('new:Studio','Request studio','primary','plus'))+
+ return title('Studio bookings',(can(D.user,'studio')?button('new:Block','Block time','','lock'):'')+(canRequest(D.user,'Studio')?button('new:Studio','Request studio','primary','plus'):''))+
  `<p>${esc(S.studio)} · London time · <span class="hours">${hh(S.opening)} - ${hh(S.closing)}</span></p><section>
  <div class="row"><div class="actions">${controls}</div><b>${short(dates[0])}${daily?'':' - '+short(dates.at(-1))}</b><div class="actions">${button('toggle',daily?'Week view':'Day view')}</div></div>
  <div class="legend">${['Available','Pending','Confirmed','Blocked','Unavailable'].map(status).join('')}</div>

@@ -29,7 +29,7 @@ async function sendEmail(job){
   if(!person?.email) return;
   const direct=job.kind==='direct';
   if(direct ? person.email!==job.payload.recipient : person.status!=='Active') return;
-  const to=(!direct && person.president && process.env.PRESIDENT_NOTIFICATION_EMAIL)||person.email;
+  const to=person.email;
   const response=await fetch('https://api.resend.com/emails',{
     method:'POST',signal:AbortSignal.timeout(6000),
     headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json',
@@ -38,6 +38,20 @@ async function sendEmail(job){
       text:job.payload.text||job.payload.message+'\n\n'+(process.env.PORTAL_ORIGIN||'https://'+process.env.VERCEL_BRANCH_URL)+'/dashboard'})
   });
   if(!response.ok) throw Error('Email delivery failed');
+}
+// Invitation secrets are never persisted in the mail queue. Send only after the
+// account transaction commits; retain the private manual link if delivery fails.
+export async function sendInvitation(recipient,link){
+  if(!process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return false;
+  try {
+    const response=await fetch('https://api.resend.com/emails',{
+      method:'POST',signal:AbortSignal.timeout(6000),
+      headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({from:process.env.MAIL_FROM,to:[recipient],subject:'Activate your RDL dashboard',
+        text:'Welcome to Radio Dauphine London!\n\nActivate your dashboard and choose your password using this private link (valid for 24 hours):\n'+link+'\n\nRadio Dauphine London'})
+    });
+    return response.ok;
+  } catch { return false; }
 }
 async function claim(){
   return transaction(async db=>{

@@ -2,8 +2,8 @@ import {$,esc,icon,button,solo,area,field,check,select,submit,form,modal,status,
 import {rows,can} from './requests.js';
 
 export const roles=['Executive Board','Head of Show','Head of Team','Team Member','Active Member','Community Member'];
-const grants={studio:'Manage studio requests and blocks',equipment:'Manage equipment loans',announcements:'Publish announcements'};
-const eligible=p=>p.email&&p.roles.some(r=>roles.slice(0,3).includes(r));
+const grants={booking:'Request studio bookings and equipment',studio:'Manage studio requests and blocks',equipment:'Manage equipment loans',announcements:'Publish announcements'};
+const eligible=p=>p.email&&p.roles.length;
 export function directory(D){
  return title('Members',button('member','Add member','primary','plus'))+
  `<div class="filters">${field('q','Search members','','search','placeholder="Name, show, team or email"')}
@@ -17,7 +17,7 @@ export function filterMembers(D){
  [p.name,p.position,p.email,...p.roles,...p.shows,...p.teams].join(' ').toLowerCase().includes(q)));
 }
 export function editMember(p={roles:[],shows:[],teams:[],permissions:[]}){
- const project=`<p>Board members and Heads can sign in. Other profiles are directory only.</p>
+ const project=`<p>All members can receive a dashboard invitation. Login access and booking permissions are managed separately.</p>
  ${field('name','Full name',p.name)}${field('email','Login email',p.email,'email',p.president?'readonly':'')}
  ${p.email&&!p.president?'<small>Changing the email ends all sessions. Create a new login link after saving.</small>':''}
  ${field('position','Position',p.position,'text','placeholder="e.g. Head of News"')}
@@ -29,22 +29,22 @@ export function editMember(p={roles:[],shows:[],teams:[],permissions:[]}){
 }
 export function profile(D,p){
  const actions=button('member:'+p.id,'Edit profile')+
- (p.president?'':(eligible(p)?button('invite:'+p.id,p.status==='Active'?'Reset login':'Create login','primary','lock'):'')+
+ (p.president?'':(eligible(p)?button('invite:'+p.id,p.status==='Active'?'Reset login':p.status==='Invited'?'Renew invitation':'Create dashboard','primary','lock'):'')+
  (['Active','Invited'].includes(p.status)?button('disable:'+p.id,'Disable account','danger'):'')+
  (p.email&&D.integrations.mail?button('emailMember:'+p.id,'Send an email','','mail'):''));
  const history=D.activity.filter(a=>[a.person,a.actor].includes(p.id));
  const info=[p.email,p.roles.join(', '),p.teams.join(' / '),p.shows.join(' / '),p.permissions.map(k=>grants[k]).join(', ')].filter(Boolean).map(esc);
  modal(p.name,`<div class="row"><b>${esc(role(p))}</b>${status(p.status)}</div><p>${info.join('<br>')}</p><div class="actions">${actions}</div>
- ${!eligible(p)?'<small>Enter a login email and select a Board or Head role to create a login.</small>':''}
+ ${!eligible(p)?'<small>Enter a login email and select a role to create a dashboard.</small>':''}
  <h3>Bookings, loans and meetings</h3>${rows(D.requests.filter(r=>r.owner===p.id||r.host===p.id))}
  <h3>Activity history</h3>${history.map(e=>`<p>${esc(e.message)}<small>${esc(e.actor_name)} · ${short(e.created_at)} · ${time(e.created_at)}</small></p>`).join('')||empty('No recent activity.')}`);
 }
-export function manage(action,p){
+export function manage(action,p,mailConnected){
  if(action==='emailMember')return modal('Email '+p.name,form(action+':'+p.id,`<p>To ${esc(p.email)}</p>`+field('subject','Subject')+area('text','Message','','required'),submit('Send email')));
  const inviting=action==='invite';
- modal(inviting?'Create a private login link':'Disable account',form(action+':'+p.id,
- `<h3>${esc(p.name)}</h3><p>${esc(p.email)}</p><p>${inviting?'This replaces the current credentials and signs the member out. Share the one-time link privately. It expires in 24 hours.':'Existing sessions and pending invitations will stop working. The profile and history will be kept.'}</p>`,
- submit(inviting?'Generate link':'Disable account')));
+ modal(inviting?'Create member dashboard':'Disable account',form(action+':'+p.id,
+ `<h3>${esc(p.name)}</h3><p>${esc(p.email)}</p><p>${inviting?'Verify the recipient email before continuing. This replaces any current credentials. The invitation expires in 24 hours and lets the member choose a password.':'Existing sessions and pending invitations will stop working. The profile and history will be kept.'}</p>`,
+ inviting?(mailConnected?submit('Create dashboard & send invitation','send')+submit('Create private link only'):submit('Create dashboard')):submit('Disable account')));
 }
 export function settings(D){
  const s=D.settings,I=D.integrations;

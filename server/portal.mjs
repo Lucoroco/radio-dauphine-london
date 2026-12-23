@@ -1,6 +1,6 @@
 import {check,digest} from './db.mjs';
 import {publicFields,manageMember,string,can} from './members.mjs';
-import {schedule,count,clock,peak,manager} from './requests.mjs';
+import {schedule,count,clock,peak,manager,canRequest} from './requests.mjs';
 
 export async function overview(db,user) {
   const members=user.president?await db.all('SELECT '+publicFields+' FROM people ORDER BY name'):[];
@@ -48,6 +48,7 @@ export async function change(db,user,data,origin,key) {
       'Check the start time.',400);
     if(data.remove) await db.all('DELETE FROM waitlist WHERE person=$1 AND starts=$2',[user.id,date]);
     else {
+      check(canRequest(user,'Studio'));
       check(await db.one(`SELECT id FROM requests WHERE starts<=$1 AND ends>$1 AND kind='Studio'
         AND status IN ('Pending','Confirmed')`,[date]),'The slot has changed.',409);
       await db.all('INSERT INTO waitlist VALUES($1,$2) ON CONFLICT DO NOTHING',[user.id,date]);

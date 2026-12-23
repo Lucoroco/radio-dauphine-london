@@ -40,7 +40,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);border-
 .navjoin{background:var(--blue);color:white;border:0;cursor:pointer;border-radius:100px;padding:11px 19px;box-shadow:0 6px 15px rgba(8,17,140,.14)}
 .navjoin:hover{background:#1b30ba}
 main{padding-bottom:25px}
-.hero{position:relative;overflow:hidden;margin:26px 0 34px;background:linear-gradient(118deg,#08106f 0%,#1227b0 60%,#1d48e0 100%);border-radius:29px;color:white;min-height:318px;box-shadow:0 26px 60px rgba(8,17,140,.18)}
+.hero{position:relative;overflow:hidden;margin:18px 0 26px;background:linear-gradient(118deg,#08106f 0%,#1227b0 60%,#1d48e0 100%);border-radius:29px;color:white;min-height:318px;box-shadow:0 26px 60px rgba(8,17,140,.18)}
 .hero-in{position:relative;z-index:2;padding:34px 46px 32px;max-width:760px}
 .hero .eyebrow{display:inline-flex;align-items:center;gap:9px;padding:8px 13px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.19);border-radius:99px;font-size:12px;font-weight:760;letter-spacing:.05em;color:#ecf3ff}
 .hero .eyebrow::before{content:"";width:7px;height:7px;background:#a0dbff;border-radius:50%;box-shadow:0 0 0 5px rgba(160,219,255,.15)}
@@ -66,7 +66,7 @@ main{padding-bottom:25px}
 .ring.two{inset:90px;border-width:44px;border-color:rgba(229,242,255,.24)}
 .ring.three{inset:174px;border-width:20px;border-color:rgba(193,220,255,.4)}
 .glow{position:absolute;right:0;bottom:-225px;width:600px;height:400px;background:radial-gradient(ellipse,rgba(88,151,255,.6),transparent 68%);filter:blur(15px)}
-.section{margin:58px 0}
+.section{margin:40px 0}
 /* Anchor to the actual team heading, with room for the sticky navigation. */
 #team{scroll-margin-top:92px}
 @media(max-width:720px){#team{scroll-margin-top:78px}}
@@ -129,7 +129,7 @@ dialog{max-width:440px;width:calc(100% - 32px);border:1px solid #dce5f7;border-r
 dialog::backdrop{background:rgba(3,12,66,.45);backdrop-filter:blur(3px)}
 dialog h3{margin:0 0 9px;font-size:24px;letter-spacing:-.04em} dialog p{font-size:14px;color:#566582;margin:0 0 23px}
 @media(max-width:1020px){.series-grid{grid-template-columns:repeat(2,1fr)}.duo{gap:12px}.column{padding:18px}.create{padding:30px}.hero{min-height:0}.art{right:-240px}}
-@media(max-width:720px){.container{padding:0 16px}.nav{min-height:66px}.brand img{width:130px;height:52px}.top-links{gap:9px}.top-links a:not(.navjoin){display:none}.navjoin{font-size:12px;padding:10px 13px}.hero{margin:15px 0 26px;border-radius:23px}.hero-in{padding:28px 24px}.hero-logo{margin:16px 0 14px}.hero p{font-size:14.2px}.hero .trust span{font-size:10px;padding:5px 8px}.art{right:-330px;top:-200px;opacity:.45}.section{margin:42px 0}.section-head{display:block}.section-head p{margin-top:10px}.duo{grid-template-columns:1fr;gap:15px}.create{display:block;padding:28px 23px;border-radius:22px}.examples{padding:20px 2px 0}.format-box{display:block}.format-pill{margin-bottom:10px}.series-grid{grid-template-columns:1fr;gap:10px}.series{min-height:0}.final{padding:31px 18px;margin:45px 0 28px}}
+@media(max-width:720px){.container{padding:0 16px}.nav{min-height:66px}.brand img{width:130px;height:52px}.top-links{gap:9px}.top-links a:not(.navjoin){display:none}.navjoin{font-size:12px;padding:10px 13px}.hero{margin:15px 0 26px;border-radius:23px}.hero-in{padding:28px 24px}.hero-logo{margin:16px 0 14px}.hero p{font-size:14.2px}.hero .trust span{font-size:10px;padding:5px 8px}.art{right:-330px;top:-200px;opacity:.45}.section{margin:32px 0}.section-head{display:block}.section-head p{margin-top:10px}.duo{grid-template-columns:1fr;gap:15px}.create{display:block;padding:28px 23px;border-radius:22px}.examples{padding:20px 2px 0}.format-box{display:block}.format-pill{margin-bottom:10px}.series-grid{grid-template-columns:1fr;gap:10px}.series{min-height:0}.final{padding:31px 18px;margin:45px 0 28px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 
 /* RDL refinements: keep the layout genuinely compact and mobile friendly. */
@@ -377,11 +377,11 @@ html[data-rdl-motion="full"] .rdl-overlay.visible .rdl-switch::after {
   }
 
   .hero {
-    margin: 10px 0 20px;
+    margin: 8px 0 16px;
   }
 
   .section {
-    margin: 26px 0;
+    margin: 21px 0;
   }
 
   .section-head {

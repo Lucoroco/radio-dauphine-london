@@ -6,8 +6,8 @@ The public directory remains at /members.html. The menu points to /members or /d
 
 1. Activate the president account privately and choose a unique password of at least 12 characters.
 2. Open Members. Search for an existing person before using Add member. A directory profile alone cannot sign in.
-3. Edit the profile to add the login email and one or more roles. Separate different shows or divisions with a slash. Only Executive Board, Head of Team and Head of Show enable a login in this version. Optional permissions allow individual delegation of studio review, equipment review or announcements.
-4. Choose Create login, then Generate link. Share it directly with that person through a private channel after verifying their identity. It expires after 24 hours and can be used once. Never send or collect passwords. Reset login revokes the existing password, link and sessions. Editing an email also clears the login. Disable account keeps the record and history.
+3. Edit the profile to add the login email and one or more roles. Separate different shows or divisions with a slash. Every member can be invited independently of their roles. Optional permissions allow booking access, studio review, equipment review or announcements.
+4. Choose Create dashboard. Verify the email address before creating the invitation; send it with the email draft or automatic mail delivery if configured. It expires after 24 hours and can be used once. Never send or collect passwords. Reset login revokes the existing password, link and sessions. Editing an email also clears the login. Disable account keeps the record and history.
 5. Check Requests to approve, request changes, reschedule or decline. Use Resources for confirmed bookings and PDFs. Add actual stock under Equipment and real studio rules under Settings. Hours and venue are provisional. A booking in the portal does not grant permission to enter EY.
 6. Only the president sees the full directory. Other signed-in users see the Board contacts for meetings and a shared availability grid. Request details are limited to the owner, meeting host, president or explicitly delegated reviewer.
 
@@ -30,7 +30,7 @@ Use a separate application login with USAGE on the rdl schema, SELECT, INSERT, U
 
 In-app notifications and the internal 24-hour reminder work without mail credentials. While open, the dashboard and calendar refresh every minute when no form is active. The database enforces overlaps and all times are in Europe/London. Google Drive is out of scope.
 
-Resend requires RESEND_API_KEY and MAIL_FROM for a verified sender. Set PRESIDENT_NOTIFICATION_EMAIL to route alerts to a different address. Google Calendar requires GOOGLE_CALENDAR_ID and GOOGLE_SERVICE_ACCOUNT_JSON for a dedicated calendar with event write access. Calendar entries contain only a private recording reference and times. Enable integrations only after checking recipients and testing delivery on a private calendar.
+Resend requires RESEND_API_KEY and MAIL_FROM for a verified sender. Set the president’s profile email to route alerts to a different address. Google Calendar requires GOOGLE_CALENDAR_ID and GOOGLE_SERVICE_ACCOUNT_JSON for a dedicated calendar with event write access. Calendar entries contain only a private recording reference and times. Enable integrations only after checking recipients and testing delivery on a private calendar.
 
 For email reminders and retrying failed external deliveries, set a long random CRON_SECRET and schedule authenticated GET requests to /api/portal?worker=1 with the Authorization header set to Bearer followed by that secret every few minutes. The worker must run on the intended deployment. No schedule is provisioned automatically. Check the retries count in Settings. Existing requests are not backfilled when enabling a new integration.
 
@@ -38,6 +38,11 @@ For email reminders and retrying failed external deliveries, set a long random C
 
 The dedicated portal-preview Vercel branch also ships /portal/preview.html, a visual walkthrough using entirely fictional members, recordings and equipment. Switch between President and Member at the top. All mutations are blocked before fetch, and the demonstration cannot sign in to a real account or generate a real confirmation. Production and other preview builds exclude the demonstration files. The actual portal remains invitation-only and all authorisation is enforced by the server.
 
-The 32 directory profiles in the Neon preview have no activated logins. The president profile may be prepared without an email or credential. Only when the president's activation is authorised, use the private setup procedure above to create a one-time invitation for that existing profile.
+The 32 directory profiles in the Neon preview have no activated logins. The president profile has the personal login email but no credential or active invitation. Only when the president's activation is authorised, use the private setup procedure above to create a one-time invitation for that existing profile.
 
 To check the demonstration locally, install Python Playwright, start the dev server and run python tests/preview-browser.py. Use a disposable environment for authenticated browser tests.
+
+### Member directory and invitations
+All 32 initial profiles can be stored without activating access. The president is the only account administrator. Enter and verify the member's email and role, then choose **Create dashboard** to generate a single-use invitation (24 hours). Member accounts choose their own passwords; role changes preserve login access but apply the new permissions immediately. Changing the email invalidates old credentials and sessions. The president's own account is prepared separately, not automatically invited.
+
+All active accounts may consult the studio calendar and resources, and request a meeting with the Board. Board members and Heads of Show can request studio/equipment; other members require the separate booking grant. Review rights are independent. If MAIL_FROM and RESEND_API_KEY are configured with a verified sender, the administrator can explicitly create and email the invitation. Otherwise the UI offers a private email draft or copy link. No invitation links are kept in the mail job queue.

@@ -107,8 +107,11 @@ async function save(data){
  dialog.close();dialog.innerHTML='';
  await refresh();
  if(result.link){
-  modal('Login link ready',`<p>Share this link privately with the member. It expires in 24 hours and cannot be viewed again here.</p>
-  ${field('invite','Private login link',result.link,'text','readonly')}<div class="actions">${button('copy','Copy link','primary')}</div><small id="copied"></small>`);
+  const body='Welcome to the Radio Dauphine London Members Portal!\n\nActivate your dashboard and choose your password using this private link (valid for 24 hours):\n'+result.link+'\n\nRadio Dauphine London';
+  const mailto='mailto:'+encodeURIComponent(result.recipient).replace('%40','@')+'?subject='+encodeURIComponent('Activate your RDL dashboard')+'&body='+encodeURIComponent(body);
+  const delivery=result.mailSent?'The invitation was accepted by the email service.':result.mailSent===false?'Automatic delivery was unavailable. Open the private email draft to send the link.':'Open the private email draft to send this invitation.';
+  modal('Dashboard invitation ready',`<p>${esc(delivery)}</p><p>To: ${esc(result.recipient)}. The link can only be used once, expires in 24 hours and cannot be viewed again here.</p>
+  ${field('invite','Private activation link',result.link,'text','readonly')}<div class="actions">${result.mailSent?'':'<a class="btn primary" href="'+esc(mailto)+'">'+icon('mail')+' Open email draft</a>'}${button('copy','Copy link')}</div><small id="copied"></small>`);
  }else if(['saveMember','disable'].includes(data.action)){
   page='admin';history.replaceState(null,'','/admin');render();profile(D,byId(D.members,result.id));
  }else if(result.message)flash(result.message);
@@ -135,6 +138,7 @@ function payload(f,submitter){
   if(arg==='Studio'&&!data.participants.length)throw Error('Add at least one participant.');
  }
  if(action==='decide')data.status=submitter.value;
+ if(action==='invite')data.send=submitter.value==='send';
  if(action==='wait'){data.starts=new Date(Number(arg)).toISOString();data.remove=id==='remove';}
  else if(action==='request'?id:arg)data.id=Number(action==='request'?id:arg);
  if(['request','decide'].includes(action)&&data.id)data.revision=byId(D.requests,data.id).revision;
@@ -165,7 +169,7 @@ document.addEventListener('click',async e=>{
   if(act==='me')return modal(D.user.name,`<p>${esc(D.user.email)}</p><p>${esc([...D.user.roles,...D.user.teams,...D.user.shows].join(' · '))}</p>${button('logout','Sign out','','logout')}`);
   if(act==='member')editMember(byId(D.members,arg));
   if(act==='profile')profile(D,byId(D.members,arg));
-  if(['emailMember','invite','disable'].includes(act))manage(act,byId(D.members,arg));
+  if(['emailMember','invite','disable'].includes(act))manage(act,byId(D.members,arg),D.integrations.mail);
   if(act==='copy'){
    const input=$('[name=invite]');input.select();
    try{await navigator.clipboard.writeText(input.value);$('#copied').textContent='Copied.'}catch{$('#copied').textContent='Copy the selected link manually.'}

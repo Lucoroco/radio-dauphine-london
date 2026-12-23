@@ -8,10 +8,10 @@ export function sampleWorkspace(member=false){
  const members=[
    profile(1,'Alex Morgan','President',['Executive Board'],[],[],'Active','alex@example.invalid'),
    profile(2,'Charlie Reed','Head of Show',['Head of Show'],[],['Red Wax Music'],'Active','charlie@example.invalid'),
-   profile(3,'Jamie Quinn','Head of Team',['Head of Team'],['Editorial & Production'],[],'Directory'),
+   profile(3,'Jamie Quinn','Head of Team',['Head of Team'],['Editorial & Production'],[],'Directory','jamie@example.invalid'),
    profile(4,'Robin Lane','Vice-President',['Executive Board'],[],[],'Active','robin@example.invalid'),
-   profile(5,'Sam Ellis','Team Member',['Team Member'],['Events'],[],'Directory'),
-   profile(6,'Taylor Lewis','Community Member',['Community Member'],[],[],'Directory')
+   profile(5,'Sam Ellis','Team Member',['Team Member'],['Events'],[],'Directory','sam@example.invalid'),
+   profile(6,'Taylor Lewis','Community Member',['Community Member'],[],[],'Directory','taylor@example.invalid')
  ];
  const user=members[member?1:0];
  const next=shift(today(),1),second=shift(next,1),third=shift(next,2);

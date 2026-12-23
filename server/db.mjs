@@ -33,8 +33,9 @@ export async function transaction(fn, write = true) {
   }
   const db = await pool.connect();
   try {
-    await db.query('BEGIN');
-    await db.query('SET LOCAL search_path = rdl, pg_catalog');
+    // Combine transaction setup into one database round trip. Reads use a
+    // consistent snapshot for authentication and the dashboard data.
+    await db.query((write?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')+'; SET LOCAL search_path = rdl, pg_catalog');
     // Keep permission checks, stock changes and scheduling decisions atomic for this small club.
     if (write) await db.query('SELECT pg_advisory_xact_lock(1806247)');
     const all = async (sql, args=[]) => (await db.query(sql,args)).rows;

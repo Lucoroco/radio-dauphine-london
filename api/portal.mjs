@@ -1,8 +1,8 @@
 import {check,PortalError,transaction} from '../server/db.mjs';
 import {session,signIn} from '../server/members.mjs';
 import {overview,change} from '../server/portal.mjs';
-import {deliver,sendInvitation} from '../server/delivery.mjs';
-import {confirmation} from '../server/confirmation.mjs';
+
+
 
 const cookie='__Host-rdl';
 function setLogin(res,key){
@@ -31,6 +31,7 @@ export default async function handle(req,res){
     if(req.method==='GET'){
       if(url.searchParams.has('worker')){
         check(process.env.CRON_SECRET && req.headers.authorization==='Bearer '+process.env.CRON_SECRET);
+        const {deliver}=await import('../server/delivery.mjs');
         await deliver();
         return json({ok:true});
       }
@@ -38,7 +39,7 @@ export default async function handle(req,res){
       const result=await transaction(async db=>{
         const user=await session(db,key);
         if(pdf)check(!user.must_change_password,'Change your temporary password first.',403);
-        return pdf?confirmation(db,user,Number(pdf)):overview(db,user);
+        return pdf?(await import('../server/confirmation.mjs')).confirmation(db,user,Number(pdf)):overview(db,user);
       },false);
       if(!pdf) return json(result);
       res.setHeader('Content-Type','application/pdf');
@@ -57,12 +58,13 @@ export default async function handle(req,res){
     const result=await transaction(async db=>change(db,await session(db,key),data,origin,key));
     if(data.action==='signout') setLogin(res,'');
     if(data.action==='sendInvite'){
+      const {sendInvitation}=await import('../server/delivery.mjs');
       check(await sendInvitation(result.recipient,result.invite,{subject:result.subject,text:result.text}),
         'Email was not accepted by Resend. Check the RDL email connection and try again. Your draft is still available.',502);
       return json({message:'Invitation email accepted for delivery.'});
     }
     if(['request','decide','emailMember','retryDelivery'].includes(data.action)) {
-      try { await deliver(result.id&&['request','decide'].includes(data.action)?result.id:null,data.action==='retryDelivery'); } catch { console.warn('Pending delivery will be retried.'); }
+      try { const {deliver}=await import('../server/delivery.mjs'); await deliver(result.id&&['request','decide'].includes(data.action)?result.id:null,data.action==='retryDelivery'); } catch { console.warn('Pending delivery will be retried.'); }
     }
     return json(result);
   } catch(error) {

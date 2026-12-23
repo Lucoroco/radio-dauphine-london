@@ -4,36 +4,43 @@ import {schedule,count,clock,peak,manager,canRequest} from './requests.mjs';
 
 export async function overview(db,user) {
   if(user.must_change_password)return {user};
-  const members=user.president?await db.all('SELECT '+publicFields+' FROM people ORDER BY name'):[];
-  const board=await db.all(`SELECT id,name,position FROM people WHERE status='Active' AND
-    (president OR 'Executive Board'=ANY(roles)) ORDER BY president DESC,name`);
-  const settings=await db.one('SELECT * FROM settings WHERE id=1');
-  const requests=await db.all(`SELECT r.*,p.name AS requester,h.name AS host_name,e.name AS equipment,a.name AS approver_name
-    FROM requests r JOIN people p ON p.id=r.owner LEFT JOIN people h ON h.id=r.host
-    LEFT JOIN equipment e ON e.id=r.item LEFT JOIN people a ON a.id=r.approver
-    WHERE r.owner=$1 OR r.host=$1 OR $2 OR ($3 AND r.kind IN ('Studio','Block')) OR ($4 AND r.kind='Equipment')
-    ORDER BY r.starts ASC`,[user.id,user.president,manager(user,'Studio'),manager(user,'Equipment')]);
-  const slots=await db.all(`SELECT starts,ends,status FROM requests WHERE kind IN ('Studio','Block')
-    AND status IN ('Pending','Blocked','Confirmed') AND ends>now()-interval '31 days' ORDER BY starts`);
-  const waiting=await db.all('SELECT starts FROM waitlist WHERE person=$1 AND starts>now()',[user.id]);
-  const equipment=await db.all('SELECT * FROM equipment WHERE active OR $1 ORDER BY name',[user.president]);
-  const loans=await db.all(`SELECT item,quantity,starts,ends,status FROM requests WHERE kind='Equipment'
-    AND status IN ('Pending','Confirmed','Collected') AND (ends>now() OR status='Collected')`);
-  const notifications=await db.all('SELECT * FROM notifications WHERE person=$1 AND created_at<=now() ORDER BY created_at DESC,id DESC LIMIT 200',[user.id]);
-  const activity=user.president?await db.all(`SELECT a.*,p.name AS actor_name FROM activity a
-    LEFT JOIN people p ON a.actor=p.id ORDER BY a.id DESC LIMIT 1000`):[];
+  // One snapshot query instead of a network round trip for every section.
+  // Correlated data remains server-filtered; the browser never receives other
+  // members' private requests or president-only directory/activity data.
+  const aggregate=(sql)=>"COALESCE((SELECT json_agg(q) FROM ("+sql+") q),'[]'::json)";
+  const snapshot=await db.one(`SELECT
+    ${user.president?aggregate('SELECT '+publicFields+' FROM people ORDER BY name'):"'[]'::json"} AS members,
+    ${aggregate("SELECT id,name,position FROM people WHERE status='Active' AND (president OR 'Executive Board'=ANY(roles)) ORDER BY president DESC,name")} AS board,
+    (SELECT row_to_json(s) FROM settings s WHERE id=1) AS settings,
+    ${aggregate(`SELECT r.*,p.name AS requester,h.name AS host_name,e.name AS equipment,a.name AS approver_name
+      FROM requests r JOIN people p ON p.id=r.owner LEFT JOIN people h ON h.id=r.host
+      LEFT JOIN equipment e ON e.id=r.item LEFT JOIN people a ON a.id=r.approver
+      WHERE r.owner=$1 OR r.host=$1 OR $2 OR ($3 AND r.kind IN ('Studio','Block')) OR ($4 AND r.kind='Equipment')
+      ORDER BY r.starts ASC,r.id ASC`)} AS requests,
+    ${aggregate(`SELECT starts,ends,status FROM requests WHERE kind IN ('Studio','Block')
+      AND status IN ('Pending','Blocked','Confirmed') AND ends>now()-interval '31 days' ORDER BY starts,id`)} AS slots,
+    ${aggregate('SELECT starts FROM waitlist WHERE person=$1 AND starts>now() ORDER BY starts')} AS waiting,
+    ${aggregate('SELECT * FROM equipment WHERE active OR $2 ORDER BY name')} AS equipment,
+    ${aggregate(`SELECT item,quantity,starts,ends,status FROM requests WHERE kind='Equipment'
+      AND status IN ('Pending','Confirmed','Collected') AND (ends>now() OR status='Collected') ORDER BY id`)} AS loans,
+    ${aggregate('SELECT * FROM notifications WHERE person=$1 AND created_at<=now() ORDER BY created_at DESC,id DESC LIMIT 200')} AS notifications,
+    ${user.president?aggregate(`SELECT a.*,p.name AS actor_name FROM activity a
+      LEFT JOIN people p ON a.actor=p.id ORDER BY a.id DESC LIMIT 1000`):"'[]'::json"} AS activity,
+    ${user.president?"(SELECT count(*)::int FROM jobs WHERE attempts>0)":"0"} AS retries,
+    ${user.president?"(SELECT count(*)::int FROM jobs WHERE kind<>'reminder')":"0"} AS pending
+    `,[user.id,user.president,manager(user,'Studio'),manager(user,'Equipment')]);
+  const {retries,pending,...data}=snapshot;
   const integrations=user.president?{
     mail:!!(process.env.MAIL_FROM&&process.env.RESEND_API_KEY),
     calendar:!!(process.env.GOOGLE_CALENDAR_ID&&process.env.GOOGLE_SERVICE_ACCOUNT_JSON),
-    retries:(await db.one('SELECT count(*)::int AS num FROM jobs WHERE attempts>0')).num,
-    pending:(await db.one("SELECT count(*)::int AS num FROM jobs WHERE kind<>'reminder'")).num
+    retries,pending
   }:{};
   // Drive folders are private; Google still enforces account-specific sharing.
   // Never send the Board folder identifier to non-Board users.
   const boardAccess=user.president||user.roles.includes('Executive Board');
   const resources={drive:'https://drive.google.com/drive/folders/14RkL0Nn2my4Uof74OT3Byxm4vXkBvGbx',boardDrive:boardAccess?'https://drive.google.com/drive/folders/1z8Vllbc-pNKe-csk7axBBWv5Ni85QENk':null,
     calendar:boardAccess?'https://calendar.google.com/calendar/u/0/r':null};
-  return {user,board,settings,requests,slots,waiting,equipment,loans,notifications,activity,members,integrations,resources};
+  return {user,...data,integrations,resources};
 }
 
 export async function change(db,user,data,origin,key) {

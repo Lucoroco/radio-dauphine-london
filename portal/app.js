@@ -22,7 +22,7 @@ const routes={dashboard:'Overview',bookings:'Studio bookings',equipment:'Equipme
 const link=(k,name=routes[k])=>`<a href="${navPath(k)}" ${k===page?'aria-current="page"':''}>${icon(k)}${name}</a>`;
 const wave=()=>`<svg class="wave" aria-hidden="true" viewBox="0 0 360 180" fill="none">${[31,53,75,97,119,141,163].map(r=>`<circle cx="211" cy="90" r="${r}" stroke="currentColor" stroke-width="1.5"/>`).join('')}<circle cx="211" cy="90" r="52" fill="#ffffff"/><g stroke="#183ddd" stroke-linecap="round" stroke-width="6">${[15,32,55,26,40,18,8].map((h,i)=>`<path d="M${178+i*11} ${90-h/2}v${h}"/>`).join('')}</g></svg>`;
 function login(issue=''){
- D=null;dialog.close();dialog.innerHTML='';
+ ++serial;lastRefresh=0;D=null;dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
  const activation=!!key;
  root.innerHTML=head('<a class="exit" href="/">Back to RDL '+icon('arrow')+'</a>')+`<main class="auth">
  <div class="intro">${wave()}<span class="overline">Radio Dauphine London</span><h1>Members Portal</h1><p>Book the studio, request equipment and follow your sessions.</p></div>
@@ -50,7 +50,7 @@ function dashboard(){
  <div class="split"><section><div class="row"><h2>${p?'Pending requests':'My requests'}</h2><a href="${navPath('requests')}">View all</a></div>${rows(pending.slice(0,4),'No requests awaiting approval.')}</section>
  <section><h2>Upcoming sessions</h2>${rows(upcoming.slice(0,4),'No confirmed sessions yet.')}</section></div>`;
 }
-function render(){
+function render(navigation=false,keepMain=false){
  const u=D.user;
  if(u.must_change_password){
    root.innerHTML=head()+`<main class="auth"><div class="credentials"><h2>Choose your new password</h2><p>Your temporary password must be changed before accessing your dashboard.</p>${passwordForm(false)}${button('logout','Sign out')}</div></main>`;
@@ -64,10 +64,39 @@ function render(){
  document.title=routes[page]+' | RDL Members Portal';
  const unread=D.notifications.filter(n=>!n.seen).length;
  const sampleBanner=demo?`<div class="sample-banner"><div><b>Interactive preview</b><small>Fictional data · no changes saved</small><a class="sample-login" href="/login">Sign in to the real portal</a></div><div class="sample-switch"><a href="/portal/preview.html?section=dashboard&view=president" ${demoRole==='president'?'aria-current="true"':''}>President</a><a href="/portal/preview.html?section=dashboard&view=member" ${demoRole==='member'?'aria-current="true"':''}>Member</a></div></div>`:'';
- root.innerHTML=sampleBanner+head(`<a class="bell solo" href="${navPath('notifications')}" aria-label="Notifications, ${unread} unread">${icon('notifications')}${unread?'<i></i>':''}</a>
- <button class="bare profile" data-act="me" aria-label="My profile and account settings" title="My profile and account settings">${person(u)}</button><button type="button" class="solo compact" data-act="menu" aria-label="Toggle navigation" aria-expanded="false">${icon('menu')}</button>`)+
- `<div class="workspace"><aside><nav aria-label="Portal"><small>Workspace</small>${Object.keys(views).map(k=>(k==='admin'?'<small>Administration</small>':'')+link(k)).join('')}</nav>
- <a href="/">${icon('back')} Public site</a><button type="button" data-act="logout">${icon('logout')} Sign out</button></aside><main>${views[page]()}</main></div>`;
+ const nav=Object.keys(views).map(k=>(k==='admin'?'<small>Administration</small>':'')+link(k)).join('');
+ const bell=icon('notifications')+(unread?'<i></i>':'');
+ const userContent=person(u);
+ let workspace=$('.workspace');
+ // Keep the header and sidebar mounted while moving between portal sections.
+ if(!workspace||workspace.dataset.owner!==String(u.id)||workspace.dataset.admin!==String(!!u.president)){
+   root.innerHTML=sampleBanner+head(`<a class="bell solo" href="${navPath('notifications')}" aria-label="Notifications, ${unread} unread">${bell}</a>
+   <button class="bare profile" data-act="me" aria-label="My profile and account settings" title="My profile and account settings">${userContent}</button><button type="button" class="solo compact" data-act="menu" aria-label="Toggle navigation" aria-expanded="false">${icon('menu')}</button>`)+
+   `<div class="workspace"><aside><nav aria-label="Portal"><small>Workspace</small>${nav}</nav>
+   <a href="/">${icon('back')} Public site</a><button type="button" data-act="logout">${icon('logout')} Sign out</button></aside><main tabindex="-1"></main></div>`;
+   workspace=$('.workspace');workspace.dataset.owner=String(u.id);workspace.dataset.admin=String(!!u.president);
+ }else{
+   const badge=$('.bell'),account=$('.profile');
+   if(badge.innerHTML!==bell)badge.innerHTML=bell;
+   badge.setAttribute('aria-label','Notifications, '+unread+' unread');
+   if(account.innerHTML!==userContent)account.innerHTML=userContent;
+   workspace.querySelectorAll('nav a').forEach(a=>{
+     if(a.getAttribute('href')===navPath(page))a.setAttribute('aria-current','page');
+     else a.removeAttribute('aria-current');
+   });
+ }
+ const main=workspace.querySelector('main');
+ if(!keepMain){
+   const content=views[page]();
+   if(main.innerHTML!==content||navigation)main.innerHTML=content;
+ }
+ if(navigation){
+   main.classList.remove('section-enter');
+   // Animate just the new content, not the persistent header or sidebar.
+   void main.offsetWidth;
+   main.classList.add('section-enter');
+ }
+
 }
 async function api(data){
  if(demo) {
@@ -79,37 +108,123 @@ async function api(data){
  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('The portal is temporarily unavailable.');
  const body=await res.json();
  if(!res.ok){
-   if(res.status===401&&D)login();
+   if(res.status===401&&data&&D)login();
    if(res.status===409&&body.error==='Your signed-in account changed. Refresh and try again.'){await refresh();}
    throw Object.assign(Error(body.error),{status:res.status});
  }
  return body;
 }
-let serial=0;
-async function refresh(auto=false){
+let serial=0,lastRefresh=0,inflight=null;
+const FRESH_MS=10000;
+function refresh(auto=false,force=false){
+ // All views share the same authenticated snapshot. Coalesce background refreshes.
+ if(auto){
+   if(inflight)return inflight;
+   if(!force&&Date.now()-lastRefresh<FRESH_MS)return Promise.resolve();
+ }
  const attempt=++serial;
- const current=await api();
- if(attempt!==serial)return;
- const changed=D&&current.user.id!==D.user.id;
- if(changed){dialog.close();dialog.innerHTML='';D=current;page='dashboard';history.replaceState(null,'','/dashboard');render();flash('Signed-in account changed in another tab. Open a separate browser profile to use two accounts.');return;}
- if(auto&&(dialog.open||!D))return;
- if(auto&&JSON.stringify(current)===JSON.stringify(D))return;
- if(auto&&current.user.must_change_password){D=current;render();return;}
- if(auto&&page==='admin'&&$('#directory')){D=current;filterMembers(D);return;}
- if(auto&&['requests','appointments'].includes(page)&&$('#requests')){
-   const scope=$('[name=scope]').value,state=$('[name=state]').value;D=current;render();
-   $('[name=scope]').value=scope;if([...$('[name=state]').options].some(o=>o.value===state))$('[name=state]').value=state;
-   filterRequests(D,page==='appointments'?'Appointment':null);return;
- }
- const prev=$('.scroll')?.scrollTop;
- D=current;render();
- if(!auto&&!D.user.must_change_password&&D.user.profile_completed===false&&!dialog.open)profileWizard(D.user,true);
- if($('.scroll')) {
-   const currentSlot=$('.daily .Available:not(.tag)');
-   if(prev!==undefined)$('.scroll').scrollTop=prev;
-   else if(currentSlot) $('.scroll').scrollTop=Math.max(0,currentSlot.offsetTop-88);
- }
+ const work=(async()=>{
+   let current;
+   try{current=await api();}
+   catch(e){
+     if(attempt!==serial)return;
+     if(e.status===401&&D){login();return;}
+     throw e;
+   }
+   if(attempt!==serial)return;
+   const changed=D&&current.user.id!==D.user.id;
+   const accessChanged=D&&JSON.stringify([current.user.president,current.user.roles,current.user.permissions,current.user.must_change_password])!==JSON.stringify([D.user.president,D.user.roles,D.user.permissions,D.user.must_change_password]);
+   if(changed||accessChanged){
+     dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;D=current;lastRefresh=Date.now();
+     if(changed){page='dashboard';history.replaceState(null,'','/dashboard');}
+     render();
+     if(changed)flash('Signed-in account changed in another tab. Open a separate browser profile to use two accounts.');
+     return;
+   }
+   if(auto&&(dialog.open||!D||busy))return;
+   lastRefresh=Date.now();
+   if(auto&&JSON.stringify(current)===JSON.stringify(D))return;
+   // Preserve the administrator's filters while refreshing in the background.
+   const directoryFilters=auto&&page==='admin'&&$('#directory')?['q','role','access'].map(k=>[k,$('[name='+k+']').value]):null;
+   const requestFilters=auto&&['requests','appointments'].includes(page)&&$('#requests')?['scope','state'].map(k=>[k,$('[name='+k+']').value]):null;
+   const prev=$('.scroll')?.scrollTop;
+   D=current;render(false,!!directoryFilters);
+   if(directoryFilters&&$('#directory')){
+     directoryFilters.forEach(([k,v])=>{$('[name='+k+']').value=v;});filterMembers(D);
+   }
+   if(requestFilters&&$('#requests')){
+     requestFilters.forEach(([k,v])=>{const el=$('[name='+k+']');if([...el.options].some(o=>o.value===v))el.value=v;});
+     filterRequests(D,page==='appointments'?'Appointment':null);
+   }
+   if(!auto&&!D.user.must_change_password&&D.user.profile_completed===false&&!dialog.open)profileWizard(D.user,true);
+   if($('.scroll')){
+     const currentSlot=$('.daily .Available:not(.tag)');
+     if(prev!==undefined)$('.scroll').scrollTop=prev;
+     else if(currentSlot)$('.scroll').scrollTop=Math.max(0,currentSlot.offsetTop-88);
+   }
+ })();
+ inflight=work;
+ const clear=()=>{if(inflight===work)inflight=null;};
+ work.then(clear,clear);
+ return work;
 }
+function routeOf(url){
+ if(url.origin!==location.origin||url.hash)return null;
+ if(demo){
+   if(url.pathname!=='/portal/preview.html'||url.searchParams.get('view')!==demoRole)return null;
+   const k=url.searchParams.get('section')||'dashboard';return Object.hasOwn(routes,k)?k:null;
+ }
+ if(url.search)return null;
+ const k=url.pathname.slice(1);return Object.hasOwn(routes,k)?k:null;
+}
+function allowedRoute(k){return !['admin','settings'].includes(k)||D.user.president;}
+function closeMenu(){
+ $('aside')?.classList.remove('expanded');
+ const toggle=$('[data-act=menu]');
+ if(toggle&&toggle.getAttribute('aria-expanded')==='true'){toggle.setAttribute('aria-expanded','false');toggle.innerHTML=icon('menu');}
+}
+function backgroundRefresh(){
+ if(!demo&&D&&!busy&&!dialog.open&&!document.hidden)refresh(true).catch(error);
+}
+function navigate(k,{historyEntry=true}={}){
+ if(!D||D.user.must_change_password||!allowedRoute(k))return false;
+ if(busy||dialog.open)return false;
+ closeMenu();
+ if(k!==page){
+   page=k;
+   if(historyEntry)history.pushState(null,'',navPath(k));
+   render(true);window.scrollTo(0,0);
+   const main=$('.workspace main');
+   main.focus({preventScroll:true});
+   const slot=$('.daily .Available:not(.tag)');
+   if(slot&&$('.scroll'))$('.scroll').scrollTop=Math.max(0,slot.offsetTop-88);
+ }
+ backgroundRefresh();
+ return true;
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a[href]');
+ if(!a||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||a.hasAttribute('download')||a.target&&a.target!=='_self'||!D||D.user.must_change_password)return;
+ const k=routeOf(new URL(a.href));
+ if(!k)return;
+ e.preventDefault();
+ if(allowedRoute(k))navigate(k);
+});
+// The initial snapshot already preloads every section. Only revalidate it on
+// navigation intent when stale; no speculative API traffic on fresh data.
+for(const type of ['pointerover','focusin'])document.addEventListener(type,e=>{
+ const a=e.target.closest('a[href]');
+ if(a&&D&&!D.user.must_change_password&&routeOf(new URL(a.href)))backgroundRefresh();
+});
+window.addEventListener('popstate',()=>{
+ if(!D)return;
+ const k=routeOf(new URL(location.href));
+ if(k&&allowedRoute(k)){
+   if(dialog.open&&!busy&&dialog.dataset.onboarding!=='true'){dialog.close();dialog.innerHTML='';}
+   if(!navigate(k,{historyEntry:false}))history.replaceState(null,'',navPath(page));
+ }else location.reload();
+});
+
 function error(e){
  const target=$(dialog.open?'dialog .error':'#app .error');
  if(target){target.textContent=e.message;target.scrollIntoView({block:'nearest'});}
@@ -191,7 +306,7 @@ document.addEventListener('click',async e=>{
  if(!target||target.disabled||busy)return;
  const [act,arg,val]=target.dataset.act.split(':');
  try{
-  if(act==='close'){if(dialog.dataset.onboarding==='true'){busy=true;try{await profileAction('profileWizardSkipAll',save)}finally{busy=false}return;}dialog.close();dialog.innerHTML='';if(!demo&&page==='admin')await refresh(true);return;}
+  if(act==='close'){if(dialog.dataset.onboarding==='true'){busy=true;try{await profileAction('profileWizardSkipAll',save)}finally{busy=false}return;}dialog.close();dialog.innerHTML='';if(!demo&&page==='admin')await refresh(true,true);return;}
   if(act==='logout'){if(demo){location.assign('/members');return;} await save({action:'signout'});return;}
   if(act==='menu'){
     const expanded=$('aside').classList.toggle('expanded');
@@ -203,7 +318,7 @@ document.addEventListener('click',async e=>{
   if(act==='setTemporaryPassword')return modal('Set temporary password',passwordForm(true,byId(D.members,arg)));
   if(act==='revealPassword'){const field=target.parentElement.querySelector('input');field.type=field.type==='password'?'text':'password';target.textContent=field.type==='password'?'Show':'Hide';return;}
   if(act.startsWith('profileWizard')||act.startsWith('profileEditor')){busy=true;try{await profileAction(act,save)}finally{busy=false}return;}
-  if(act==='refreshMembers'){await refresh(true);return;}
+  if(act==='refreshMembers'){await refresh(true,true);return;}
   if(act==='retryDelivery'){await save({action:'retryDelivery'});return;}
   if(act==='member')editMember(byId(D.members,arg));
   if(act==='profile')profile(D,byId(D.members,arg));
@@ -246,7 +361,7 @@ document.addEventListener('click',async e=>{
     else if(act==='read')throw Error('Preview only. No changes saved.');
     if(act==='notice'){
      const r=byId(D.requests,n.request);
-     if(r)detail(D,r);else location.assign(navPath(n.request?'requests':'dashboard'));
+     if(r)detail(D,r);else navigate(n.request?'requests':'dashboard');
     }
   }
  }catch(e){error(e)}
@@ -272,6 +387,7 @@ if(demo){
 else if(key)login();
 else refresh().catch(e=>login(e.status===401?'':e.message));
 setInterval(()=>{
- if(!demo&&!document.hidden&&D&&!busy)refresh(true).catch(error);
+ backgroundRefresh();
 },30000);
-window.addEventListener('focus',()=>{if(!demo&&D&&!busy)refresh(true).catch(error)});
+window.addEventListener('focus',backgroundRefresh);
+document.addEventListener('visibilitychange',backgroundRefresh);

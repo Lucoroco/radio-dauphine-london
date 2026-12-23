@@ -1,0 +1,68 @@
+import {transaction} from './db.mjs';
+import {notify} from './requests.mjs';
+import {GoogleAuth} from 'google-auth-library';
+
+async function syncCalendar(job) {
+  const request = await transaction(({one})=>one('SELECT * FROM requests WHERE id=$1',[job.request]),false);
+  if(!request || request.kind!=='Studio') return;
+  const auth=new GoogleAuth({credentials:JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON),
+    scopes:['https://www.googleapis.com/auth/calendar.events']});
+  const api=await auth.getClient();
+  const url='https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(process.env.GOOGLE_CALENDAR_ID)+'/events';
+  const id='bd1a0'+request.id;
+  const send=async(method,path,data)=>api.request({url:url+path,method,data,timeout:6000,retry:false});
+  if(request.status!=='Confirmed'){
+    try { await send('DELETE','/'+id); }
+    catch(error){ if(![404,410].includes(error.response?.status)) throw error; }
+    return;
+  }
+  const body={summary:'RDL · Studio recording #'+request.id,visibility:'private',
+    start:{dateTime:request.starts.toISOString()},end:{dateTime:request.ends.toISOString()}};
+  try { await send('PUT','/'+id,body); }
+  catch(error){
+    if(error.response?.status!==404) throw error;
+    await send('POST','',{id,...body});
+  }
+}
+async function sendEmail(job){
+  const person=await transaction(({one})=>one('SELECT email,president,status FROM people WHERE id=$1',[job.person]),false);
+  if(!person?.email) return;
+  const direct=job.kind==='direct';
+  if(direct ? person.email!==job.payload.recipient : person.status!=='Active') return;
+  const to=(!direct && person.president && process.env.PRESIDENT_NOTIFICATION_EMAIL)||person.email;
+  const response=await fetch('https://api.resend.com/emails',{
+    method:'POST',signal:AbortSignal.timeout(6000),
+    headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json',
+      'Idempotency-Key':'rdl-'+job.id},
+    body:JSON.stringify({from:process.env.MAIL_FROM,to:[to],subject:job.payload.subject||'RDL · Request update',
+      text:job.payload.text||job.payload.message+'\n\n'+process.env.PORTAL_ORIGIN+'/dashboard'})
+  });
+  if(!response.ok) throw Error('Email delivery failed');
+}
+async function claim(){
+  return transaction(async db=>{
+    const reminders=await db.all(`DELETE FROM jobs WHERE kind='reminder' AND due<=now() RETURNING *`);
+    for(const job of reminders){
+      const current=await db.one("SELECT id FROM requests WHERE id=$1 AND revision=$2 AND status='Confirmed' AND starts>now()",
+        [job.request,job.revision]);
+      if(current) await notify(db,job.person,job.request,'Upcoming studio booking #'+job.request+' · check your recording time');
+    }
+    return db.all(`UPDATE jobs SET leased_until=now()+interval '2 minutes' WHERE id IN (
+      SELECT id FROM jobs j WHERE due<=now() AND kind<>'reminder' AND (leased_until IS NULL OR leased_until<now())
+        AND (kind<>'calendar' OR NOT EXISTS (SELECT 1 FROM jobs older WHERE older.kind='calendar' AND older.request=j.request AND older.id<j.id))
+      ORDER BY id LIMIT 10 FOR UPDATE SKIP LOCKED) RETURNING *`);
+  });
+}
+export async function deliver(){
+  const jobs=await claim();
+  await Promise.all(jobs.map(async job=>{
+    try {
+      if(job.kind==='calendar') await syncCalendar(job);
+      else await sendEmail(job);
+      await transaction(({all})=>all('DELETE FROM jobs WHERE id=$1',[job.id]));
+    } catch {
+      await transaction(({all})=>all(`UPDATE jobs SET attempts=attempts+1,leased_until=null,
+        due=now()+interval '1 minute'*least(360,2^least(attempts,10)) WHERE id=$1`,[job.id]));
+    }
+  }));
+}

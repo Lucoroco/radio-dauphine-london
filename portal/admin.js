@@ -1,0 +1,66 @@
+import {$,esc,icon,button,solo,area,field,check,select,submit,form,modal,status,empty,title,day,time,today,short,hh,person,role} from './ui.js';
+import {rows,can} from './requests.js';
+
+export const roles=['Executive Board','Head of Show','Head of Team','Team Member','Active Member','Community Member'];
+const grants={studio:'Manage studio requests and blocks',equipment:'Manage equipment loans',announcements:'Publish announcements'};
+const eligible=p=>p.email&&p.roles.some(r=>roles.slice(0,3).includes(r));
+export function directory(D){
+ return title('Members',button('member','Add member','primary','plus'))+
+ `<div class="filters">${field('q','Search members','','search','placeholder="Name, show, team or email"')}
+ ${select('role','Role',['All roles',...roles])}${select('access','Login status',['All accounts','Directory','Invited','Active','Disabled'])}</div>
+ <section id="directory">${profiles(D.members)}</section>`;
+}
+const profiles=list=>list.length?list.map(p=>`<button class="entry" data-act="profile:${p.id}">${person(p)}<span class="stretch teams">${esc([...p.shows,...p.teams].join(' · '))}</span>${status(p.status)}${icon('arrow')}</button>`).join(''):empty('No matching members.');
+export function filterMembers(D){
+ const q=$('[name=q]').value.trim().toLowerCase(), r=$('[name=role]').value,a=$('[name=access]').value;
+ $('#directory').innerHTML=profiles(D.members.filter(p=>(a==='All accounts'||p.status===a)&&(r==='All roles'||p.roles.includes(r))&&
+ [p.name,p.position,p.email,...p.roles,...p.shows,...p.teams].join(' ').toLowerCase().includes(q)));
+}
+export function editMember(p={roles:[],shows:[],teams:[],permissions:[]}){
+ const project=`<p>Board members and Heads can sign in. Other profiles are directory only.</p>
+ ${field('name','Full name',p.name)}${field('email','Login email',p.email,'email',p.president?'readonly':'')}
+ ${p.email&&!p.president?'<small>Changing the email ends all sessions. Create a new login link after saving.</small>':''}
+ ${field('position','Position',p.position,'text','placeholder="e.g. Head of News"')}
+ <h3>Roles</h3><div class="grid">${roles.map(r=>check('roles',r,p.roles.includes(r),r)).join('')}</div>
+ ${field('teams','Divisions',p.teams.join(', '),'text','placeholder="Separate with commas"')}
+ ${field('shows','Shows',p.shows.join(', '),'text','placeholder="Separate with commas"')}
+ ${p.president?'':`<h3>Extra permissions</h3>${Object.entries(grants).map(([v,k])=>check('permissions',k,p.permissions.includes(v),v)).join('')}`}`;
+ modal(p.id?'Edit member':'Add member',form('saveMember:'+(p.id||''),project,submit('Save member')));
+}
+export function profile(D,p){
+ const actions=button('member:'+p.id,'Edit profile')+
+ (p.president?'':(eligible(p)?button('invite:'+p.id,p.status==='Active'?'Reset login':'Create login','primary','lock'):'')+
+ (['Active','Invited'].includes(p.status)?button('disable:'+p.id,'Disable account','danger'):'')+
+ (p.email&&D.integrations.mail?button('emailMember:'+p.id,'Send an email','','mail'):''));
+ const history=D.activity.filter(a=>[a.person,a.actor].includes(p.id));
+ const info=[p.email,p.roles.join(', '),p.teams.join(', '),p.shows.join(', '),p.permissions.map(k=>grants[k]).join(', ')].filter(Boolean).map(esc);
+ modal(p.name,`<div class="row"><b>${esc(role(p))}</b>${status(p.status)}</div><p>${info.join('<br>')}</p><div class="actions">${actions}</div>
+ ${!eligible(p)?'<small>Add a login email and an eligible role to create a login.</small>':''}
+ <h3>Bookings, loans and meetings</h3>${rows(D.requests.filter(r=>r.owner===p.id||r.host===p.id))}
+ <h3>Activity history</h3>${history.map(e=>`<p>${esc(e.message)}<small>${esc(e.actor_name)} · ${short(e.created_at)} · ${time(e.created_at)}</small></p>`).join('')||empty('No recent activity.')}`);
+}
+export function manage(action,p){
+ if(action==='emailMember')return modal('Email '+p.name,form(action+':'+p.id,`<p>To ${esc(p.email)}</p>`+field('subject','Subject')+area('text','Message','','required'),submit('Send email')));
+ const inviting=action==='invite';
+ modal(inviting?'Create a private login link':'Disable account',form(action+':'+p.id,
+ `<h3>${esc(p.name)}</h3><p>${esc(p.email)}</p><p>${inviting?'This replaces the current credentials and signs the member out. Share the one-time link privately. It expires in 24 hours.':'Existing sessions and pending invitations will stop working. The profile and history will be kept.'}</p>`,
+ submit(inviting?'Generate link':'Disable account')));
+}
+export function settings(D){
+ const s=D.settings,I=D.integrations;
+ return title('Portal settings')+`<div class="split"><section><h2>Studio access</h2>${form('settings',
+ field('studio','Studio name',s.studio)+`<div class="grid">${field('opening','Open from',hh(s.opening),'time','required step="1800"')+field('closing','Close at',hh(s.closing),'time','required step="1800"')}</div>`+
+ area('instructions','Access instructions on confirmations',s.instructions)+area('guidelines','Studio guidelines',s.guidelines),submit('Save settings'))}</section>
+ <div><section><h2>Connections</h2><p>Notification emails ${status(I.mail?'Connected':'Not configured')}</p><p>Google Calendar ${status(I.calendar?'Connected':'Not configured')}</p><small>${I.retries} deliveries awaiting retry</small></section>
+ <section><h2>Recent changes</h2>${D.activity.slice(0,6).map(a=>`<p>${esc(a.message)}<small>${esc(a.actor_name)} · ${short(a.created_at)}</small></p>`).join('')}</section></div></div>`;
+}
+export function resources(D){
+ const s=D.settings;
+ return title('Resources',can(D.user,'announcements')?button('announce','Edit announcement','primary','mail'):'')+
+ `<section><h2>${esc(s.studio)}</h2><p>Daily from ${hh(s.opening)} to ${hh(s.closing)} London time. Choose a start time on the hour or half hour. Include everyone attending the session. For more than two hours, explain why you need extra time.</p><p>Wait for approval before travelling to the studio.</p><p class="pre">${esc(s.guidelines)}</p></section>`+
+ (D.user.president?'<section><h2>Booking confirmations</h2><p>Select a confirmed recording to generate its PDF.</p>'+rows(D.requests.filter(r=>r.kind==='Studio'&&r.status==='Confirmed'),'No confirmed recordings.')+'</section>':'');
+}
+export function notifications(D){
+ return title('Notifications',button('read','Mark all as read','','check'))+'<section>'+(
+ D.notifications.map(n=>`<div class="entry ${n.seen?'':'fresh'}"><button class="bare stretch" data-act="notice:${n.id}">${esc(n.message)}<small>${short(n.created_at)} · ${time(n.created_at)}</small></button>${button('read:'+n.id,n.seen?'Mark unread':'Mark read')}</div>`).join('')||empty('You’re all caught up.'))+'</section>';
+}

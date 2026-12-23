@@ -1,0 +1,71 @@
+import {check,PortalError,transaction} from '../server/db.mjs';
+import {session,signIn} from '../server/members.mjs';
+import {overview,change} from '../server/portal.mjs';
+import {deliver} from '../server/delivery.mjs';
+import {confirmation} from '../server/confirmation.mjs';
+
+const cookie='__Host-rdl';
+function setLogin(res,key){
+  const lifetime=key?43200:0;
+  res.setHeader('Set-Cookie',[
+    cookie+'='+key+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+lifetime,
+    '__Host-rdl-menu='+(key?'1':'')+'; Path=/; Secure; SameSite=Lax; Max-Age='+lifetime
+  ]);
+}
+export default async function handle(req,res){
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('X-Robots-Tag','noindex, nofollow');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  function json(body,status=200){
+    res.statusCode=status;
+    res.setHeader('Content-Type','application/json; charset=utf-8');
+    res.end(JSON.stringify(body));
+  }
+  try {
+    const preview = process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='portal-preview';
+    const hosts=[process.env.VERCEL_BRANCH_URL,process.env.VERCEL_URL].filter(Boolean);
+    const origin=preview && hosts.includes(req.headers.host) ? 'https://'+req.headers.host : process.env.PORTAL_ORIGIN;
+    check(origin && process.env.DATABASE_URL,'Member access is awaiting database setup.',503);
+    const url=new URL(req.url,origin);
+    const key=(req.headers.cookie||'').split(/;\s*/).find(pair=>pair.startsWith(cookie+'='))?.slice(cookie.length+1);
+    if(req.method==='GET'){
+      if(url.searchParams.has('worker')){
+        check(process.env.CRON_SECRET && req.headers.authorization==='Bearer '+process.env.CRON_SECRET);
+        await deliver();
+        return json({ok:true});
+      }
+      const pdf=url.searchParams.get('confirmation');
+      const result=await transaction(async db=>{
+        const user=await session(db,key);
+        return pdf?confirmation(db,user,Number(pdf)):overview(db,user);
+      },false);
+      if(!pdf) return json(result);
+      res.setHeader('Content-Type','application/pdf');
+      res.setHeader('Content-Disposition','attachment; filename="RDL-Booking-'+Number(pdf)+'.pdf"');
+      return res.end(result);
+    }
+    check(req.method==='POST','Method not allowed.',405);
+    check(req.headers.origin===origin && req.headers['content-type']?.split(';')[0]==='application/json');
+    const data=req.body;
+    check(data && typeof data.action==='string' && JSON.stringify(data).length<=65536,'Invalid input.',400);
+    if(['login','activate'].includes(data.action)){
+      const ip=req.headers['x-vercel-forwarded-for']||req.socket.remoteAddress;
+      setLogin(res,await signIn(data,ip));
+      return json({ok:true});
+    }
+    const result=await transaction(async db=>change(db,await session(db,key),data,origin,key));
+    if(data.action==='signout') setLogin(res,'');
+    if(['request','decide','emailMember'].includes(data.action)) {
+      try { await deliver(); } catch { console.warn('Pending delivery will be retried.'); }
+    }
+    return json(result);
+  } catch(error) {
+    if(error instanceof PortalError){
+      if(error.status===401) setLogin(res,'');
+      return json({error:error.message},error.status);
+    }
+    if(['22P02','22003','22007'].includes(error.code)) return json({error:'Invalid form value.'},400);
+    console.error('Portal error',error.code||error.name);
+    json({error:'Unable to complete this request. Please try again.'},500);
+  }
+}

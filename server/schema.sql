@@ -1,0 +1,75 @@
+CREATE SCHEMA IF NOT EXISTS rdl;
+SET search_path = rdl, pg_catalog;
+
+CREATE TABLE IF NOT EXISTS people (
+  id serial PRIMARY KEY,
+  name text NOT NULL,
+  email text UNIQUE,
+  position text NOT NULL DEFAULT '',
+  teams text[] NOT NULL DEFAULT '{}',
+  shows text[] NOT NULL DEFAULT '{}',
+  roles text[] NOT NULL DEFAULT '{}',
+  permissions text[] NOT NULL DEFAULT '{}',
+  status text NOT NULL DEFAULT 'Directory' CHECK(status IN ('Directory','Invited','Active','Disabled')),
+  president boolean NOT NULL DEFAULT false,
+  password_hash text,
+  invite_hash text UNIQUE,
+  invite_until timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (status <> 'Active' OR (email IS NOT NULL AND password_hash IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS sole_president ON people (president) WHERE president;
+CREATE TABLE IF NOT EXISTS sessions (
+  token text PRIMARY KEY, person int REFERENCES people NOT NULL, expires timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS limits (
+  bucket text PRIMARY KEY, attempts integer NOT NULL, until_time timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+  id int PRIMARY KEY CHECK(id=1), opening int NOT NULL DEFAULT 480, closing int NOT NULL DEFAULT 1320,
+  studio text NOT NULL DEFAULT 'EY Recording Studio', instructions text NOT NULL DEFAULT '',
+  guidelines text NOT NULL DEFAULT '', announcement text NOT NULL DEFAULT '',
+  CHECK(opening >= 0 AND opening < closing AND closing <= 1440)
+);
+INSERT INTO settings (id) VALUES (1) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS equipment (
+  id serial PRIMARY KEY, name text NOT NULL UNIQUE, quantity int NOT NULL CHECK(quantity >= 0),
+  active boolean NOT NULL DEFAULT true
+);
+CREATE TABLE IF NOT EXISTS requests (
+  id serial PRIMARY KEY,
+  kind text NOT NULL CHECK(kind IN ('Studio','Block','Equipment','Appointment')),
+  owner int NOT NULL REFERENCES people,
+  host int REFERENCES people,
+  item int REFERENCES equipment,
+  quantity int NOT NULL DEFAULT 1 CHECK(quantity > 0),
+  starts timestamptz NOT NULL,
+  ends timestamptz NOT NULL CHECK(ends > starts),
+  status text NOT NULL CHECK(status IN ('Pending','Confirmed','Blocked','Changes requested',
+    'Declined','Cancelled','Collected','Returned','Proposed')),
+  details jsonb NOT NULL,
+  response text NOT NULL DEFAULT '',
+  revision int NOT NULL DEFAULT 1,
+  approver int REFERENCES people,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT no_studio_overlap EXCLUDE USING gist
+    (tstzrange(starts,ends,'[)') WITH &&)
+    WHERE (kind IN ('Studio','Block') AND status IN ('Pending','Confirmed','Blocked'))
+);
+CREATE TABLE IF NOT EXISTS activity (
+  id serial PRIMARY KEY, actor int REFERENCES people, person int REFERENCES people,
+  request int REFERENCES requests, message text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS notifications (
+  id serial PRIMARY KEY, person int REFERENCES people NOT NULL, request int REFERENCES requests,
+  message text NOT NULL, seen boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS user_notifications ON notifications(person,id DESC);
+CREATE TABLE IF NOT EXISTS waitlist (
+  person int REFERENCES people, starts timestamptz, PRIMARY KEY(person,starts)
+);
+CREATE TABLE IF NOT EXISTS jobs (
+  id serial PRIMARY KEY, kind text NOT NULL, person int REFERENCES people,
+  request int REFERENCES requests, revision int, payload jsonb NOT NULL DEFAULT '{}',
+  due timestamptz NOT NULL DEFAULT now(), attempts int NOT NULL DEFAULT 0, leased_until timestamptz
+);

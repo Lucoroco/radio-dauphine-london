@@ -1,0 +1,61 @@
+export const $=s=>document.querySelector(s);
+export const esc=v=>String(v??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'})[c]);
+const paths={
+  dashboard:'M3 3h7v8H3z M14 3h7v5h-7z M3 15h7v6H3z M14 12h7v9h-7z',
+  bookings:'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2 M8 17h2',
+  equipment:'M2 6h13v13H2z M15 10l7-4v13l-7-4z',
+  appointments:'M21 11a9 9 0 0 1-13 8l-5 2 1-5a9 9 0 1 1 17-5M8 10h8M8 14h4',
+  admin:'M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21v-2a7 5 0 1 1 14 0v2M17 4q6 4 0 8M19 15q3 1 3 6',
+  requests:'M8 5H4v16h16V5h-4M8 3h8v4H8z M8 14l3 3 5-6',
+  notifications:'M5 10a7 7 0 1 1 14 0q0 5 2 7H3q2-2 2-7M10 20q2 2 4 0',
+  resources:'M4 3h11l5 5v13H4z M14 3v6h6M8 12h8M8 16h6',
+  settings:'M3 7h3m5 0h10M6 4h5v6H6zM3 17h10m5 0h3m-8-3h5v6h-5z',
+  mic:'M8 6a4 4 0 0 1 8 0v6a4 4 0 1 1-8 0zM5 11a7 7 0 0 0 14 0M12 18v4M9 22h6',
+  plus:'M5 12h14M12 5v14', arrow:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7-7-7 7 7 7',
+  close:'M6 6l12 12M6 18 18 6', logout:'M10 3H4v18h6M9 12h12l-5-5m5 5-5 5',
+  menu:'M3 6h18M3 12h18M3 18h18',lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
+  time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',
+  mail:'M3 5h18v14H3z M3 5l9 8 9-8', check:'M4 12l5 5L20 6',
+  download:'M4 17v4h16v-4M12 3v13l-5-5m5 5 5-5'
+};
+export const icon=k=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
+export const logo=`<a href="/" class="logo"><img src="/assets/rdl-nav-270.v1.webp" alt="Radio Dauphine London home"></a>`;
+export const london=(date,opts)=>new Date(date).toLocaleString('en-GB',{...opts,timeZone:'Europe/London'});
+export const day=d=>london(d,{year:'numeric',month:'2-digit',day:'2-digit'}).split('/').reverse().join('-');
+export const time=d=>london(d,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export const short=d=>london(d,{day:'numeric',month:'short',year:'numeric'});
+export const today=()=>day(Date.now());
+export const shift=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10);
+export const hh=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+export const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(-2));
+export const when=r=>short(r.starts)+' · '+time(r.starts)+' - '+(day(r.ends)!==day(r.starts)?short(r.ends)+' · ':'')+time(r.ends);
+export const button=(act,label,cls='',symbol='')=>`<button type="button" class="btn ${cls}" data-act="${esc(act)}">${symbol?icon(symbol):''}${esc(label)}</button>`;
+export const solo=(act,title,symbol)=>`<button class="solo" type="button" data-act="${esc(act)}" aria-label="${esc(title)}" title="${esc(title)}">${icon(symbol)}</button>`;
+export const field=(name,label,value='',type='text',extra='required')=>`<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
+export const area=(name,label,value='',extra='')=>`<label>${esc(label)}<textarea rows="3" name="${name}" ${extra}>${esc(value)}</textarea></label>`;
+export const select=(name,label,opts,value)=>`<label>${esc(label)}<select required name="${name}">${opts.map(v=>{
+ const [key,title]=Array.isArray(v)?v:[v,v];
+ return `<option value="${esc(key)}" ${String(value)===String(key)?'selected':''}>${esc(title)}</option>`
+}).join('')}</select></label>`;
+export const check=(name,title,active=false,value='on')=>`<label class="check"><input type="checkbox" name="${name}" value="${esc(value)}" ${active?'checked':''}>${esc(title)}</label>`;
+export const submit=(text,action='')=>`<button type="submit" class="btn primary" value="${esc(action)}">${esc(text)}</button>`;
+export const form=(action,body,end)=>`<form data-action="${esc(action)}">${body}<div class="error" role="alert"></div><div class="actions">${end}</div></form>`;
+export const modal=(title,body)=>{
+ const dialog=$('dialog');
+ dialog.innerHTML=`<div class="row"><h2 id="modal-title">${esc(title)}</h2>${solo('close','Close','close')}</div>${body}`;
+ if(!dialog.open)dialog.showModal();
+ dialog.scrollTop=0;
+};
+export const status=s=>`<span class="tag ${esc(s.split(' ')[0])}">${esc(s)}</span>`;
+let timer;
+export function flash(message){
+ $('#toast').textContent=message;
+ clearTimeout(timer);
+ timer=setTimeout(()=>$('#toast').textContent='',3500);
+}
+export const empty=msg=>`<p class="empty">${esc(msg)}</p>`;
+export const title=(name,action='')=>`<div class="row heading"><h1>${esc(name)}</h1><div class="actions">${action}</div></div>`;
+export const role=p=>p.position||p.roles.join(' · ')||'RDL member';
+export const initials=p=>p.name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase();
+export const avatar=p=>`<span class="avatar">${esc(initials(p))}</span>`;
+export const person=p=>`<span class="person">${avatar(p)}<span><b>${esc(p.name)}</b><small>${esc(role(p))}</small></span></span>`;

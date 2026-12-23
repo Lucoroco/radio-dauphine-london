@@ -1,0 +1,91 @@
+import {check,digest} from './db.mjs';
+import {publicFields,manageMember,string,can} from './members.mjs';
+import {schedule,count,clock,peak,manager} from './requests.mjs';
+
+export async function overview(db,user) {
+  const members=user.president?await db.all('SELECT '+publicFields+' FROM people ORDER BY name'):[];
+  const board=await db.all(`SELECT id,name,position FROM people WHERE status='Active' AND
+    (president OR 'Executive Board'=ANY(roles)) ORDER BY president DESC,name`);
+  const settings=await db.one('SELECT * FROM settings WHERE id=1');
+  const requests=await db.all(`SELECT r.*,p.name AS requester,h.name AS host_name,e.name AS equipment,a.name AS approver_name
+    FROM requests r JOIN people p ON p.id=r.owner LEFT JOIN people h ON h.id=r.host
+    LEFT JOIN equipment e ON e.id=r.item LEFT JOIN people a ON a.id=r.approver
+    WHERE r.owner=$1 OR r.host=$1 OR $2 OR ($3 AND r.kind IN ('Studio','Block')) OR ($4 AND r.kind='Equipment')
+    ORDER BY r.starts ASC`,[user.id,user.president,manager(user,'Studio'),manager(user,'Equipment')]);
+  const slots=await db.all(`SELECT starts,ends,status FROM requests WHERE kind IN ('Studio','Block')
+    AND status IN ('Pending','Blocked','Confirmed') AND ends>now()-interval '31 days' ORDER BY starts`);
+  const waiting=await db.all('SELECT starts FROM waitlist WHERE person=$1 AND starts>now()',[user.id]);
+  const equipment=await db.all('SELECT * FROM equipment WHERE active OR $1 ORDER BY name',[user.president]);
+  const loans=await db.all(`SELECT item,quantity,starts,ends,status FROM requests WHERE kind='Equipment'
+    AND status IN ('Pending','Confirmed','Collected') AND (ends>now() OR status='Collected')`);
+  const notifications=await db.all('SELECT * FROM notifications WHERE person=$1 ORDER BY id DESC LIMIT 200',[user.id]);
+  const activity=user.president?await db.all(`SELECT a.*,p.name AS actor_name FROM activity a
+    LEFT JOIN people p ON a.actor=p.id ORDER BY a.id DESC LIMIT 1000`):[];
+  const integrations=user.president?{
+    mail:!!(process.env.MAIL_FROM&&process.env.RESEND_API_KEY),
+    calendar:!!(process.env.GOOGLE_CALENDAR_ID&&process.env.GOOGLE_SERVICE_ACCOUNT_JSON),
+    retries:(await db.one('SELECT count(*)::int AS num FROM jobs WHERE attempts>0')).num
+  }:{};
+  return {user,board,settings,requests,slots,waiting,equipment,loans,notifications,activity,members,integrations};
+}
+
+export async function change(db,user,data,origin,key) {
+  const action=data.action;
+  if(action==='signout'){
+    await db.all('DELETE FROM sessions WHERE token=$1',[digest(key)]);
+    return {};
+  }
+  if(['saveMember','invite','disable','emailMember'].includes(action)) return manageMember(db,user,data,origin);
+  if(['request','decide'].includes(action)) return schedule(db,user,data);
+  if(action==='read'){
+    await db.all('UPDATE notifications SET seen=$1 WHERE person=$2 AND ($3::int IS NULL OR id=$3)',
+      [!!data.seen,user.id,data.id||null]);
+    return {};
+  }
+  if(action==='wait'){
+    const date=new Date(data.starts);
+    check(date>Date.now() && !date.getUTCSeconds() && !date.getUTCMilliseconds() && date.getUTCMinutes()%30===0,
+      'Check the start time.',400);
+    if(data.remove) await db.all('DELETE FROM waitlist WHERE person=$1 AND starts=$2',[user.id,date]);
+    else {
+      check(await db.one(`SELECT id FROM requests WHERE starts<=$1 AND ends>$1 AND kind='Studio'
+        AND status IN ('Pending','Confirmed')`,[date]),'The slot has changed.',409);
+      await db.all('INSERT INTO waitlist VALUES($1,$2) ON CONFLICT DO NOTHING',[user.id,date]);
+    }
+    return {message:data.remove?'Removed from waiting list.':'We’ll notify you if this slot opens.'};
+  }
+  let message;
+  if(action==='item'){
+    check(user.president);
+    const name=string(data.name,'item name',100);
+    const quantity=data.quantity==='0'?0:count(data.quantity);
+    if(data.id){
+      const inUse=await peak(db,data.id,new Date(),'infinity');
+      const {out}=await db.one("SELECT coalesce(sum(quantity),0)::int AS out FROM requests WHERE item=$1 AND status='Collected'",[data.id]);
+      check(Math.max(inUse,out)<=(data.active?quantity:0),'Resolve outstanding loans before reducing stock.',409);
+      await db.all('UPDATE equipment SET name=$1,quantity=$2,active=$3 WHERE id=$4',[name,quantity,!!data.active,data.id]);
+    } else await db.all('INSERT INTO equipment(name,quantity) VALUES($1,$2)',[name,quantity]);
+    message='Updated inventory · '+name;
+  } else if(action==='settings'){
+    check(user.president);
+    const start=clock(data.opening),end=clock(data.closing);
+    check(end>start,'Closing must follow opening.',400);
+    check(!await db.one(`SELECT id FROM requests WHERE kind IN ('Studio','Block') AND status IN ('Pending','Confirmed','Blocked')
+      AND ends>now() AND ((starts AT TIME ZONE 'Europe/London')::time < time '00:00'+$1*interval '1 minute'
+        OR (ends AT TIME ZONE 'Europe/London')::time > time '00:00'+$2*interval '1 minute')`,[start,end]),
+      'These hours conflict with an existing booking or block.',409);
+    await db.all('UPDATE settings SET opening=$1,closing=$2,studio=$3,instructions=$4,guidelines=$5 WHERE id=1',
+      [start,end,string(data.studio,'location',120),string(data.instructions,'instructions',1800,false),
+       string(data.guidelines,'guidelines',6000,false)]);
+    message='Studio settings saved';
+  } else if(action==='announce'){
+    check(can(user,'announcements'));
+    const announcement=string(data.announcement,'announcement',1500,false);
+    await db.all('UPDATE settings SET announcement=$1 WHERE id=1',[announcement]);
+    if(announcement) await db.all(`INSERT INTO notifications(person,message) SELECT id,'New announcement on your dashboard'
+      FROM people WHERE status='Active' AND id<>$1`,[user.id]);
+    message=announcement?'Announcement published':'Announcement removed';
+  } else check(false,'Unknown action.',400);
+  await db.all('INSERT INTO activity(actor,message) VALUES($1,$2)',[user.id,message]);
+  return {message};
+}

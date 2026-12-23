@@ -1,0 +1,196 @@
+import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,short,time,today,shift,hh,london} from './ui.js';
+import {rows,open,review,can,calendar,inventory,item,requestForm,participant,updateFields,list,filterRequests,detail,propose} from './requests.js';
+import {directory,profile,editMember,manage,notifications,resources,settings,filterMembers} from './admin.js';
+
+const root=$('#app'),dialog=$('dialog');
+let D,page=location.pathname.slice(1),date=today(),daily=matchMedia('(max-width:760px)').matches;
+let key=new URLSearchParams(location.hash.slice(1)).get('invite');
+if(key)history.replaceState(null,'','/login');
+const byId=(a,id)=>a.find(p=>p.id===Number(id));
+const head=(side='')=>`<header>${logo}<span class="brand">Members Portal</span><div class="push"></div>${side}</header>`;
+const routes={dashboard:'Overview',bookings:'Studio bookings',equipment:'Equipment',appointments:'Appointments',requests:'Requests',notifications:'Notifications',resources:'Resources',admin:'Members',settings:'Settings'};
+const link=(k,name=routes[k])=>`<a href="/${k}" ${k===page?'aria-current="page"':''}>${icon(k)}${name}</a>`;
+const wave=()=>`<svg class="wave" aria-hidden="true" viewBox="0 0 360 180" fill="none">${[31,53,75,97,119,141,163].map(r=>`<circle cx="211" cy="90" r="${r}" stroke="currentColor" stroke-width="1.5"/>`).join('')}<circle cx="211" cy="90" r="52" fill="#ffffff"/><g stroke="#183ddd" stroke-linecap="round" stroke-width="6">${[15,32,55,26,40,18,8].map((h,i)=>`<path d="M${178+i*11} ${90-h/2}v${h}"/>`).join('')}</g></svg>`;
+function login(issue=''){
+ D=null;dialog.close();dialog.innerHTML='';
+ const activation=!!key;
+ root.innerHTML=head('<a class="exit" href="/">Back to RDL '+icon('arrow')+'</a>')+`<main class="auth">
+ <div class="intro">${wave()}<span class="overline">Radio Dauphine London</span><h1>Members Portal</h1><p>Book the studio, request equipment and follow your sessions.</p></div>
+ <div class="credentials"><span class="disc">${icon('lock')}</span><h2>${activation?'Set your password':'Member login'}</h2>
+ ${issue?`<p role="alert">${esc(issue)}</p>`:form(activation?'activate':'login',
+ (activation?'<p>Use at least 12 characters. Your link works once.</p>':field('email','Email address','','email','required autocomplete="username"'))+
+ field('password',activation?'New password':'Password','','password','required minlength="12" maxlength="256" autocomplete="'+(activation?'new':'current')+'-password"')+
+ (activation?field('repeat','Confirm password','','password','required autocomplete="new-password"'):''),
+ submit(activation?'Activate account':'Sign in'))}
+ <small>Need access or a password reset? Contact the RDL president.</small></div></main>`;
+}
+const tile=(k,copy,t)=>`<a class="tile" href="/${k}"><span class="disc">${icon(k)}</span><div><h3>${t||routes[k]}</h3><small>${copy}</small></div>${icon('arrow')}</a>`;
+function dashboard(){
+ const u=D.user,p=u.president;
+ const upcoming=D.requests.filter(r=>r.status==='Confirmed'&&Date.parse(r.ends)>Date.now());
+ const pending=D.requests.filter(open);
+ const stats=[['requests',pending.length,'Pending requests'],['bookings',upcoming.filter(r=>r.kind==='Studio').length,'Upcoming recordings'],['appointments',upcoming.filter(r=>r.host).length,'Appointments']];
+ const note=D.settings.announcement;
+ return `<div class="kicker"><i></i>${p?'President dashboard':'Member dashboard'}</div>
+ ${title('Welcome back, '+u.name.split(' ')[0]+'.',p?button('member','Add member','','plus'):'')}
+ ${note?`<p class="notice pre">${esc(note)}</p>`:''}
+ <div class="stats">${stats.map(([k,n,t])=>`<a href="/${k}"><strong>${n}</strong>${t}</a>`).join('')}</div>
+ <div class="feature"><div><span class="overline">${esc(D.settings.studio)}</span><h2>Studio bookings</h2><a href="/bookings" class="btn">View calendar ${icon('arrow')}</a></div>${wave()}</div>
+ <div class="grid tiles">${tile('equipment','Check availability and loans')+tile('appointments','Meet the Executive Board')+(p?tile('admin','Manage logins and permissions','Members'):tile('requests','Track the status of your requests'))+tile('resources',p?'Guidelines and booking PDFs':'Read the studio guidelines')}</div>
+ <div class="split"><section><div class="row"><h2>${p?'Pending requests':'My requests'}</h2><a href="/requests">View all</a></div>${rows(pending.slice(0,4),'No requests awaiting approval.')}</section>
+ <section><h2>Upcoming sessions</h2>${rows(upcoming.slice(0,4),'No confirmed sessions yet.')}</section></div>`;
+}
+function render(){
+ const u=D.user;
+ const views={dashboard,bookings:()=>calendar(D,date,daily),equipment:()=>inventory(D),appointments:()=>list(D,'Appointment'),requests:()=>list(D),notifications:()=>notifications(D),resources:()=>resources(D)};
+ if(u.president)Object.assign(views,{admin:()=>directory(D),settings:()=>settings(D)});
+ if(!Object.hasOwn(views,page)){
+   page='dashboard';history.replaceState(null,'','/dashboard');
+ }
+ document.title=routes[page]+' | RDL Members Portal';
+ const unread=D.notifications.filter(n=>!n.seen).length;
+ root.innerHTML=head(`<a class="bell solo" href="/notifications" aria-label="Notifications, ${unread} unread">${icon('notifications')}${unread?'<i></i>':''}</a>
+ <button class="bare profile" data-act="me">${person(u)}</button><button type="button" class="solo compact" data-act="menu" aria-label="Toggle navigation" aria-expanded="false">${icon('menu')}</button>`)+
+ `<div class="workspace"><aside><nav aria-label="Portal"><small>Workspace</small>${Object.keys(views).map(k=>(k==='admin'?'<small>Administration</small>':'')+link(k)).join('')}</nav>
+ <a href="/">${icon('back')} Public site</a><button type="button" data-act="logout">${icon('logout')} Sign out</button></aside><main>${views[page]()}</main></div>`;
+}
+async function api(data){
+ const res=await fetch('/api/portal',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
+ if(!res.headers.get('content-type')?.includes('application/json'))throw Error('The portal is temporarily unavailable.');
+ const body=await res.json();
+ if(!res.ok){
+   if(res.status===401&&D)login();
+   throw Object.assign(Error(body.error),{status:res.status});
+ }
+ return body;
+}
+let serial=0;
+async function refresh(auto=false){
+ const attempt=++serial;
+ const current=await api();
+ if(attempt!==serial||auto&&(dialog.open||!D||!['bookings','dashboard'].includes(page)))return;
+ if(auto&&JSON.stringify(current)===JSON.stringify(D))return;
+ const prev=$('.scroll')?.scrollTop;
+ D=current;render();
+ if($('.scroll')) {
+   const currentSlot=$('.daily .Available:not(.tag)');
+   if(prev!==undefined)$('.scroll').scrollTop=prev;
+   else if(currentSlot) $('.scroll').scrollTop=Math.max(0,currentSlot.offsetTop-88);
+ }
+}
+function error(e){
+ const target=$(dialog.open?'dialog .error':'#app .error');
+ if(target){target.textContent=e.message;target.scrollIntoView({block:'nearest'});}
+ else if(dialog.open){
+  const msg=document.createElement('p');msg.className='error';msg.textContent=e.message;dialog.prepend(msg);dialog.scrollTop=0;
+ }else flash(e.message);
+}
+async function save(data){
+ const result=await api(data);
+ if(data.action==='signout'){location.replace('/members');return;}
+ if(['login','activate'].includes(data.action)){key=null;location.replace('/dashboard');return;}
+ dialog.close();dialog.innerHTML='';
+ await refresh();
+ if(result.link){
+  modal('Login link ready',`<p>Share this link privately with the member. It expires in 24 hours and cannot be viewed again here.</p>
+  ${field('invite','Private login link',result.link,'text','readonly')}<div class="actions">${button('copy','Copy link','primary')}</div><small id="copied"></small>`);
+ }else if(['saveMember','disable'].includes(data.action)){
+  page='admin';history.replaceState(null,'','/admin');render();profile(D,byId(D.members,result.id));
+ }else if(result.message)flash(result.message);
+}
+function payload(f,submitter){
+ const fd=new FormData(f);
+ const [action,arg,id]=f.dataset.action.split(':');
+ const data={...Object.fromEntries(fd),action};
+ if(action==='activate'){
+  if(data.password!==data.repeat)throw Error('The passwords do not match.');
+  data.key=key;delete data.repeat;
+ }
+ if(action==='saveMember'){
+   for(const k of ['roles','permissions'])data[k]=fd.getAll(k);
+   for(const k of ['shows','teams'])data[k]=data[k].split(',').map(s=>s.trim()).filter(Boolean);
+ }
+ if(action==='request'){
+  data.kind=arg;
+  data.participants=Array.from(f.querySelectorAll('.participant'),el=>{
+    const value=k=>el.querySelector('[name="'+k+'"]').value;
+    return {first:value('first'),last:value('last'),email:value('contact'),external:el.querySelector('input[type=checkbox]').checked};
+  });
+  for(const k of ['first','last','contact','external'])delete data[k];
+  if(arg==='Studio'&&!data.participants.length)throw Error('Add at least one participant.');
+ }
+ if(action==='decide')data.status=submitter.value;
+ if(action==='wait'){data.starts=new Date(Number(arg)).toISOString();data.remove=id==='remove';}
+ else if(action==='request'?id:arg)data.id=Number(action==='request'?id:arg);
+ if(['request','decide'].includes(action)&&data.id)data.revision=byId(D.requests,data.id).revision;
+ return data;
+}
+let busy=false;
+document.addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(busy)return;
+ try{
+  const data=payload(e.target,e.submitter);
+  if(data.status==='Cancelled'&&!confirm('Cancel this request and release its reservation?'))return;
+  busy=true;e.submitter.disabled=true;
+  await save(data);
+ }catch(e){error(e)}finally{busy=false;e.submitter.disabled=false}
+});
+document.addEventListener('click',async e=>{
+ const target=e.target.closest('[data-act]');
+ if(!target||target.disabled||busy)return;
+ const [act,arg,val]=target.dataset.act.split(':');
+ try{
+  if(act==='close'){dialog.close();dialog.innerHTML='';return;}
+  if(act==='logout'){await save({action:'signout'});return;}
+  if(act==='menu'){
+    const expanded=$('aside').classList.toggle('expanded');
+    target.setAttribute('aria-expanded',expanded);target.innerHTML=icon(expanded?'close':'menu');return;
+  }
+  if(act==='me')return modal(D.user.name,`<p>${esc(D.user.email)}</p><p>${esc([...D.user.roles,...D.user.teams,...D.user.shows].join(' · '))}</p>${button('logout','Sign out','','logout')}`);
+  if(act==='member')editMember(byId(D.members,arg));
+  if(act==='profile')profile(D,byId(D.members,arg));
+  if(['emailMember','invite','disable'].includes(act))manage(act,byId(D.members,arg));
+  if(act==='copy'){
+   const input=$('[name=invite]');input.select();
+   try{await navigator.clipboard.writeText(input.value);$('#copied').textContent='Copied.'}catch{$('#copied').textContent='Copy the selected link manually.'}
+  }
+  if(act==='item')item(byId(D.equipment,arg));
+  if(act==='detail')detail(D,byId(D.requests,arg));
+  if(act==='propose')propose(byId(D.requests,arg));
+  if(act==='new')requestForm(D,arg,{},page==='bookings'&&date>today()?date:undefined);
+  if(act==='edit'){const r=byId(D.requests,arg);requestForm(D,r.kind,r);}
+  if(act==='slot')requestForm(D,'Studio',{},arg,hh(+val));
+  if(act==='wait'){
+   const remove=D.waiting.some(w=>Date.parse(w.starts)===+arg);
+   modal('Studio waiting list',form('wait:'+arg+':'+(remove?'remove':'add'),`<p>${short(+arg)} · ${time(+arg)} London time</p><p>Get a notification if this half hour becomes available.</p>`,submit(remove?'Leave waiting list':'Join waiting list')));
+  }
+  if(act==='add'){$('#people').insertAdjacentHTML('beforeend',participant());$('#people fieldset:last-child input').focus();updateFields(D)}
+  if(act==='remove'){target.closest('fieldset').remove();updateFields(D)}
+  if(['prev','next','today','toggle'].includes(act)){
+    if(act==='toggle')daily=!daily;
+    else date=act==='today'?today():shift(date,(act==='next'?1:-1)*(daily?1:7));
+    render();
+  }
+  if(act==='announce')modal('Dashboard announcement',form('announce',area('announcement','Leave blank to remove the announcement',D.settings.announcement),submit('Publish update')));
+  if(['read','notice'].includes(act)){
+    const n=byId(D.notifications,arg);
+    await save({action:'read',id:n?.id,seen:act==='notice'||!n?.seen});
+    if(act==='notice'){
+     const r=byId(D.requests,n.request);
+     if(r)detail(D,r);else location.assign(n.request?'/requests':'/dashboard');
+    }
+  }
+ }catch(e){error(e)}
+});
+document.addEventListener('input',e=>{
+ if(e.target.closest('dialog'))return updateFields(D,e.target.name);
+ if($('#directory'))filterMembers(D);
+ if($('#requests'))filterRequests(D,page==='appointments'?'Appointment':null);
+});
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+if(key)login();
+else refresh().catch(e=>login(e.status===401?'':e.message));
+setInterval(()=>{
+ if(!document.hidden&&D&&!busy&&!dialog.open&&['dashboard','bookings'].includes(page))refresh(true).catch(error);
+},60000);

@@ -1,6 +1,7 @@
 import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,requestReceipt,short,time,today,shift,hh,london} from './ui.js';
-import {rows,open,review,can,calendar,inventory,item,requestForm,participant,updateFields,list,filterRequests,detail,propose} from './requests.js';
+import {rows,open,review,can,canRequest,findSlot,bookingAdvance,calendar,inventory,item,requestForm,participant,updateFields,list,filterRequests,detail,propose} from './requests.js';
 import {profileWizard,profileAction,photoChange,passwordForm,accountModal} from './profile.js';
+import {pendingReview,upcoming,groupsView,announcementsView,analytics,calendarEvent} from './workspace.js';
 import {directory,profile,editMember,manage,notifications,resources,settings,filterMembers} from './admin.js';
 
 const root=$('#app'),dialog=$('dialog');
@@ -18,15 +19,16 @@ let key=demo?null:new URLSearchParams(location.hash.slice(1)).get('invite');
 if(key)history.replaceState(null,'','/login');
 const byId=(a,id)=>a.find(p=>p.id===Number(id));
 const head=(side='')=>`<header>${logo}<span class="brand">Members Portal</span><div class="push"></div>${side}</header>`;
-const routes={dashboard:'Overview',bookings:'Studio bookings',equipment:'Equipment',appointments:'Appointments',requests:'Requests',notifications:'Notifications',resources:'Resources',admin:'Members',settings:'Settings'};
+const routes={dashboard:'Overview',bookings:'Studio bookings',equipment:'Equipment',appointments:'Appointments',requests:'Requests',notifications:'Notifications',resources:'Resources',admin:'Members',settings:'Settings',groups:'My team & show',announcements:'Announcements',analytics:'Analytics'};
 const link=(k,name=routes[k])=>`<a href="${navPath(k)}" ${k===page?'aria-current="page"':''}>${icon(k)}${name}</a>`;
 const wave=()=>`<svg class="wave" aria-hidden="true" viewBox="0 0 360 180" fill="none">${[31,53,75,97,119,141,163].map(r=>`<circle cx="211" cy="90" r="${r}" stroke="currentColor" stroke-width="1.5"/>`).join('')}<circle cx="211" cy="90" r="52" fill="#ffffff"/><g stroke="#183ddd" stroke-linecap="round" stroke-width="6">${[15,32,55,26,40,18,8].map((h,i)=>`<path d="M${178+i*11} ${90-h/2}v${h}"/>`).join('')}</g></svg>`;
-function login(issue=''){
- ++serial;lastRefresh=0;D=null;dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
+function login(issue='',sessionExpired=false){
+ ++serial;lastRefresh=0;scrollPositions.clear();D=null;dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
  const activation=!!key;
  root.innerHTML=head('<a class="exit" href="/">Back to RDL '+icon('arrow')+'</a>')+`<main class="auth">
  <div class="intro">${wave()}<span class="overline">Radio Dauphine London</span><h1>Members Portal</h1><p>Book the studio, request equipment and follow your sessions.</p></div>
  <div class="credentials"><span class="disc">${icon('lock')}</span><h2>${activation?'Set your password':'Member login'}</h2>
+ ${sessionExpired?'<p role="status">Your session has ended. Please sign in again.</p>':''}
  ${issue?`<p role="alert">${esc(issue)}</p>`:form(activation?'activate':'login',
  (activation?'<p>Use at least 12 characters. Your link works once.</p>':field('email','Email address','','email','required autocomplete="username"'))+
  field('password',activation?'New password':'Password','','password','required minlength="12" maxlength="256" autocomplete="'+(activation?'new':'current')+'-password"')+
@@ -36,19 +38,28 @@ function login(issue=''){
 }
 const tile=(k,copy,t)=>`<a class="tile" href="${navPath(k)}"><span class="disc">${icon(k)}</span><div><h3>${t||routes[k]}</h3><small>${copy}</small></div>${icon('arrow')}</a>`;
 function dashboard(){
- const u=D.user,p=u.president;
- const upcoming=D.requests.filter(r=>r.status==='Confirmed'&&Date.parse(r.ends)>Date.now());
- const pending=D.requests.filter(open);
- const stats=[['requests',pending.length,'Pending requests'],['bookings',upcoming.filter(r=>r.kind==='Studio').length,'Upcoming recordings'],['appointments',upcoming.filter(r=>r.host).length,'Appointments']];
+ const u=D.user,p=u.president,rs=D.requests;
+ const future=upcoming(rs.filter(r=>r.kind!=='Block')),pending=rs.filter(r=>r.kind!=='Block'&&open(r));
+ const actionItems=p?pending.filter(r=>pendingReview(u,r)):pending.filter(r=>r.owner===u.id||r.host===u.id);
+ const ownNext=future.find(r=>r.owner===u.id||r.host===u.id);
+ const stats=[['requests',p?actionItems.length:pending.length,p?'Awaiting your review':'Pending requests'],['bookings',future.filter(r=>r.kind==='Studio').length,'Upcoming recordings'],['appointments',future.filter(r=>r.kind==='Appointment').length,'Appointments']];
+ if(p)stats.unshift(['admin',D.members.length,'Registered members']);
  const note=D.settings.announcement;
+ const shortcuts=(canRequest(u,'Studio')?button('new:Studio','Request studio','primary','mic'):'')+
+ button('new:Appointment','Request appointment','','appointments')+
+ (p?button('announce','Publish announcement','','mail')+button('new:Block','Block studio','','lock')+button('item','Add equipment','','plus'):button('new:Street Interview','Request street interviews','','mic'));
  return `<div class="kicker"><i></i>${p?'President dashboard':'Member dashboard'}</div>
  ${title('Welcome back, '+u.name.split(' ')[0]+'.',p?button('member','Add member','','plus'):'')}
+ <p class="workspace-subtitle">${esc([role(u),...u.shows,...u.teams].filter(Boolean).join(' · '))}</p>
  ${note?`<p class="notice pre">${esc(note)}</p>`:''}
- <div class="stats">${stats.map(([k,n,t])=>`<a href="${navPath(k)}"><strong>${n}</strong>${t}</a>`).join('')}</div>
+ <div class="stats ${p?'four':''}">${stats.map(([k,n,t])=>`<a href="${navPath(k)}"><strong>${n}</strong>${t}</a>`).join('')}</div>
+ ${p?`<section class="attention"><div class="row"><h2>Requires your attention</h2><a href="${navPath('requests')}">View requests</a></div>${rows(actionItems.slice(0,5),'No requests awaiting your review.')}</section>`:ownNext?`<section class="next-session"><div class="row"><h2>My next session</h2>${status('Confirmed')}</div>${rows([ownNext])}</section>`:''}
  <div class="feature"><div><span class="overline">${esc(D.settings.studio)}</span><h2>Studio bookings</h2><a href="${navPath('bookings')}" class="btn">View calendar ${icon('arrow')}</a></div>${wave()}</div>
- <div class="grid tiles">${tile('equipment','Check availability and loans')+tile('appointments','Meet the Executive Board')+(p?tile('admin','Manage logins and permissions','Members'):tile('requests','Track the status of your requests'))+tile('resources',p?'Guidelines and booking PDFs':'Read the studio guidelines')}</div>
- <div class="split"><section><div class="row"><h2>${p?'Pending requests':'My requests'}</h2><a href="${navPath('requests')}">View all</a></div>${rows(pending.slice(0,4),'No requests awaiting approval.')}</section>
- <section><h2>Upcoming sessions</h2>${rows(upcoming.slice(0,4),'No confirmed sessions yet.')}</section></div>`;
+ <div class="quick-actions"><h2>Quick actions</h2><div class="actions">${shortcuts}</div></div>
+ <div class="grid tiles">${tile('equipment','Check availability and loans')+tile('appointments','Meet the Executive Board')+(p?tile('admin','Manage logins and permissions','Members'):tile('groups','Your shows and divisions'))+tile('resources','Shared documents and guidelines')}</div>
+ <div class="split"><section><div class="row"><h2>${p?'Recent requests':'My requests'}</h2><a href="${navPath('requests')}">View all</a></div>${rows((p?rs.filter(r=>r.kind!=='Block').slice().sort((a,b)=>Date.parse(b.created_at||b.starts)-Date.parse(a.created_at||a.starts)):actionItems).slice(0,4),'No requests yet.')}</section>
+ <section><h2>Upcoming sessions</h2>${rows(future.slice(0,4),'No confirmed sessions yet.')}</section></div>
+ ${D.notifications.length?`<section><div class="row"><h2>Recent activity</h2><a href="${navPath('notifications')}">View notifications</a></div>${D.notifications.slice(0,3).map(n=>`<button class="entry" data-act="notice:${n.id}"><span class="disc">${icon('notifications')}</span><span class="stretch"><b>${esc(n.message)}</b><small>${short(n.created_at)} · ${time(n.created_at)}</small></span>${!n.seen?status('New'):''}</button>`).join('')}</section>`:''}`;
 }
 function render(navigation=false,keepMain=false){
  const u=D.user;
@@ -56,15 +67,16 @@ function render(navigation=false,keepMain=false){
    root.innerHTML=head()+`<main class="auth"><div class="credentials"><h2>Choose your new password</h2><p>Your temporary password must be changed before accessing your dashboard.</p>${passwordForm(false)}${button('logout','Sign out')}</div></main>`;
    return;
  }
- const views={dashboard,bookings:()=>calendar(D,date,daily),equipment:()=>inventory(D),appointments:()=>list(D,'Appointment'),requests:()=>list(D),notifications:()=>notifications(D),resources:()=>resources(D)};
- if(u.president)Object.assign(views,{admin:()=>directory(D),settings:()=>settings(D)});
+ const views={dashboard,bookings:()=>calendar(D,date,daily),equipment:()=>inventory(D),appointments:()=>list(D,'Appointment'),requests:()=>list(D),notifications:()=>notifications(D),resources:()=>resources(D),groups:()=>groupsView(D),announcements:()=>announcementsView(D)};
+ if(u.president)Object.assign(views,{admin:()=>directory(D),settings:()=>settings(D),analytics:()=>analytics(D)});
  if(!Object.hasOwn(views,page)){
    page='dashboard';history.replaceState(null,'',navPath('dashboard'));
  }
  document.title=routes[page]+' | RDL Members Portal';
  const unread=D.notifications.filter(n=>!n.seen).length;
  const sampleBanner=demo?`<div class="sample-banner"><div><b>Interactive preview</b><small>Fictional data · no changes saved</small><a class="sample-login" href="/login">Sign in to the real portal</a></div><div class="sample-switch"><a href="/portal/preview.html?section=dashboard&view=president" ${demoRole==='president'?'aria-current="true"':''}>President</a><a href="/portal/preview.html?section=dashboard&view=member" ${demoRole==='member'?'aria-current="true"':''}>Member</a></div></div>`:'';
- const nav=Object.keys(views).map(k=>(k==='admin'?'<small>Administration</small>':'')+link(k)).join('');
+ const nav=['dashboard','bookings','equipment','appointments','requests','notifications','announcements','resources','groups','admin','analytics','settings'].filter(k=>Object.hasOwn(views,k)).map(k=>(k==='notifications'?'<small>Community</small>':k==='admin'?'<small>Administration</small>':'')+link(k)).join('');
+ const bottom=`<nav class="mobile-nav" aria-label="Quick navigation">${['dashboard','bookings','requests','notifications'].map((k,i)=>`<a href="${navPath(k)}" ${page===k?'aria-current="page"':''}>${icon(k)}<span>${['Home','Calendar','Requests','Alerts'][i]}</span></a>`).join('')}<button data-act="menu" aria-label="More navigation">${icon('menu')}<span>More</span></button></nav>`;
  const bell=icon('notifications')+(unread?'<i></i>':'');
  const userContent=person(u);
  let workspace=$('.workspace');
@@ -72,15 +84,15 @@ function render(navigation=false,keepMain=false){
  if(!workspace||workspace.dataset.owner!==String(u.id)||workspace.dataset.admin!==String(!!u.president)){
    root.innerHTML=sampleBanner+head(`<a class="bell solo" href="${navPath('notifications')}" aria-label="Notifications, ${unread} unread">${bell}</a>
    <button class="bare profile" data-act="me" aria-label="My profile and account settings" title="My profile and account settings">${userContent}</button><button type="button" class="solo compact" data-act="menu" aria-label="Toggle navigation" aria-expanded="false">${icon('menu')}</button>`)+
-   `<div class="workspace"><aside><nav aria-label="Portal"><small>Workspace</small>${nav}</nav>
-   <a href="/">${icon('back')} Public site</a><button type="button" data-act="logout">${icon('logout')} Sign out</button></aside><main tabindex="-1"></main></div>`;
+   `<div id="sync-state" class="sync-state" role="status" hidden>Connection interrupted. Showing last available data. Reconnecting…</div><div class="workspace"><aside><nav aria-label="Portal"><small>Workspace</small>${nav}</nav>
+   <a href="/">${icon('back')} Public site</a><button type="button" data-act="logout">${icon('logout')} Sign out</button></aside><main tabindex="-1"></main></div>`+bottom;
    workspace=$('.workspace');workspace.dataset.owner=String(u.id);workspace.dataset.admin=String(!!u.president);
  }else{
    const badge=$('.bell'),account=$('.profile');
    if(badge.innerHTML!==bell)badge.innerHTML=bell;
    badge.setAttribute('aria-label','Notifications, '+unread+' unread');
    if(account.innerHTML!==userContent)account.innerHTML=userContent;
-   workspace.querySelectorAll('nav a').forEach(a=>{
+   root.querySelectorAll('nav a').forEach(a=>{
      if(a.getAttribute('href')===navPath(page))a.setAttribute('aria-current','page');
      else a.removeAttribute('aria-current');
    });
@@ -108,13 +120,15 @@ async function api(data){
  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('The portal is temporarily unavailable.');
  const body=await res.json();
  if(!res.ok){
-   if(res.status===401&&data&&D)login();
+   if(res.status===401&&data&&D)login('',true);
    if(res.status===409&&body.error==='Your signed-in account changed. Refresh and try again.'){await refresh();}
    throw Object.assign(Error(body.error),{status:res.status});
  }
  return body;
 }
 let serial=0,lastRefresh=0,inflight=null;
+const scrollPositions=new Map();
+function syncState(stale){const el=$('#sync-state');if(el)el.hidden=!stale;}
 const FRESH_MS=10000;
 function refresh(auto=false,force=false){
  // All views share the same authenticated snapshot. Coalesce background refreshes.
@@ -128,7 +142,8 @@ function refresh(auto=false,force=false){
    try{current=await api();}
    catch(e){
      if(attempt!==serial)return;
-     if(e.status===401&&D){login();return;}
+     if(e.status===401&&D){login('',true);return;}
+     if(D)syncState(true);
      throw e;
    }
    if(attempt!==serial)return;
@@ -136,24 +151,24 @@ function refresh(auto=false,force=false){
    const accessChanged=D&&JSON.stringify([current.user.president,current.user.roles,current.user.permissions,current.user.must_change_password])!==JSON.stringify([D.user.president,D.user.roles,D.user.permissions,D.user.must_change_password]);
    if(changed||accessChanged){
      dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;D=current;lastRefresh=Date.now();
-     if(changed){page='dashboard';history.replaceState(null,'','/dashboard');}
+     if(changed){scrollPositions.clear();page='dashboard';history.replaceState(null,'','/dashboard');}
      render();
      if(changed)flash('Signed-in account changed in another tab. Open a separate browser profile to use two accounts.');
      return;
    }
    if(auto&&(dialog.open||!D||busy))return;
-   lastRefresh=Date.now();
+   lastRefresh=Date.now();syncState(false);
    if(auto&&JSON.stringify(current)===JSON.stringify(D))return;
    // Preserve the administrator's filters while refreshing in the background.
    const directoryFilters=auto&&page==='admin'&&$('#directory')?['q','role','access'].map(k=>[k,$('[name='+k+']').value]):null;
-   const requestFilters=auto&&['requests','appointments'].includes(page)&&$('#requests')?['scope','state'].map(k=>[k,$('[name='+k+']').value]):null;
+   const requestFilters=auto&&['requests','appointments'].includes(page)&&$('#requests')?['scope','state','kindFilter','search'].filter(k=>$('[name='+k+']')).map(k=>[k,$('[name='+k+']').value]):null;
    const prev=$('.scroll')?.scrollTop;
    D=current;render(false,!!directoryFilters);
    if(directoryFilters&&$('#directory')){
      directoryFilters.forEach(([k,v])=>{$('[name='+k+']').value=v;});filterMembers(D);
    }
    if(requestFilters&&$('#requests')){
-     requestFilters.forEach(([k,v])=>{const el=$('[name='+k+']');if([...el.options].some(o=>o.value===v))el.value=v;});
+     requestFilters.forEach(([k,v])=>{const el=$('[name='+k+']');if(el&&(!el.options||[...el.options].some(o=>o.value===v)))el.value=v;});
      filterRequests(D,page==='appointments'?'Appointment':null);
    }
    if(!auto&&!D.user.must_change_password&&D.user.profile_completed===false&&!dialog.open)profileWizard(D.user,true);
@@ -177,23 +192,24 @@ function routeOf(url){
  if(url.search)return null;
  const k=url.pathname.slice(1);return Object.hasOwn(routes,k)?k:null;
 }
-function allowedRoute(k){return !['admin','settings'].includes(k)||D.user.president;}
+function allowedRoute(k){return !['admin','settings','analytics'].includes(k)||D.user.president;}
 function closeMenu(){
  $('aside')?.classList.remove('expanded');
- const toggle=$('[data-act=menu]');
+ const toggle=$('header [data-act=menu]');
  if(toggle&&toggle.getAttribute('aria-expanded')==='true'){toggle.setAttribute('aria-expanded','false');toggle.innerHTML=icon('menu');}
 }
 function backgroundRefresh(){
- if(!demo&&D&&!busy&&!dialog.open&&!document.hidden)refresh(true).catch(error);
+ if(!demo&&D&&!busy&&!dialog.open&&!document.hidden)refresh(true).catch(()=>syncState(true));
 }
 function navigate(k,{historyEntry=true}={}){
  if(!D||D.user.must_change_password||!allowedRoute(k))return false;
  if(busy||dialog.open)return false;
  closeMenu();
  if(k!==page){
+   scrollPositions.set(page,window.scrollY);
    page=k;
    if(historyEntry)history.pushState(null,'',navPath(k));
-   render(true);window.scrollTo(0,0);
+   render(true);window.scrollTo(0,historyEntry?0:(scrollPositions.get(page)||0));
    const main=$('.workspace main');
    main.focus({preventScroll:true});
    const slot=$('.daily .Available:not(.tag)');
@@ -269,7 +285,7 @@ function payload(f,submitter){
   data.key=key;delete data.repeat;
  }
  if(action==='saveMember'){
-   data.prepareInvite=submitter.value==='invite';
+   data.prepareInvite=submitter?.value==='invite';
    for(const k of ['roles','permissions'])data[k]=fd.getAll(k);
    for(const k of ['shows','teams'])data[k]=data[k].split('/').map(s=>s.trim()).filter(Boolean);
  }
@@ -282,7 +298,7 @@ function payload(f,submitter){
   for(const k of ['first','last','contact','external'])delete data[k];
   if(arg==='Studio'&&!data.participants.length)throw Error('Add at least one participant.');
  }
- if(action==='decide')data.status=submitter.value;
+ if(action==='decide')data.status=submitter?.value;
  if(action==='wait'){data.starts=new Date(Number(arg)).toISOString();data.remove=id==='remove';}
  else if(action==='request'?id:arg)data.id=Number(action==='request'?id:arg);
  if(['request','decide'].includes(action)&&data.id)data.revision=byId(D.requests,data.id).revision;
@@ -292,6 +308,7 @@ let busy=false;
 document.addEventListener('submit',async e=>{
  e.preventDefault();
  if(busy)return;
+ if(e.target.dataset.bookingStep!==undefined&&e.target.dataset.bookingStep!=='3'){bookingAdvance(D);return;}
  const label=e.submitter?.textContent;
  try{
   const data=payload(e.target,e.submitter);
@@ -310,7 +327,7 @@ document.addEventListener('click',async e=>{
   if(act==='logout'){if(demo){location.assign('/members');return;} await save({action:'signout'});return;}
   if(act==='menu'){
     const expanded=$('aside').classList.toggle('expanded');
-    target.setAttribute('aria-expanded',expanded);target.innerHTML=icon(expanded?'close':'menu');return;
+    const toggle=$('header [data-act=menu]');toggle.setAttribute('aria-expanded',expanded);toggle.innerHTML=icon(expanded?'close':'menu');return;
   }
   if(act==='me')return accountModal(D.user);
   if(act==='editOwnProfile')return profileWizard(D.user,false);
@@ -318,6 +335,7 @@ document.addEventListener('click',async e=>{
   if(act==='setTemporaryPassword')return modal('Set temporary password',passwordForm(true,byId(D.members,arg)));
   if(act==='revealPassword'){const field=target.parentElement.querySelector('input');field.type=field.type==='password'?'text':'password';target.textContent=field.type==='password'?'Show':'Hide';return;}
   if(act.startsWith('profileWizard')||act.startsWith('profileEditor')){busy=true;try{await profileAction(act,save)}finally{busy=false}return;}
+  if(act==='syncNow'){await refresh(true,true);return;}
   if(act==='refreshMembers'){await refresh(true,true);return;}
   if(act==='retryDelivery'){await save({action:'retryDelivery'});return;}
   if(act==='member')editMember(byId(D.members,arg));
@@ -340,6 +358,14 @@ document.addEventListener('click',async e=>{
   if(act==='item')item(byId(D.equipment,arg));
   if(act==='detail')detail(D,byId(D.requests,arg));
   if(act==='propose')propose(byId(D.requests,arg));
+  if(act==='bookingNext'||act==='bookingPrev'){bookingAdvance(D,act==='bookingNext'?1:-1);return;}
+  if(act==='printAnalytics')window.print();
+  if(act==='exportCalendar'){const r=byId(D.requests,arg);if(r?.status==='Confirmed'){
+    const url=URL.createObjectURL(new Blob([calendarEvent(r)],{type:'text/calendar'}));const a=document.createElement('a');a.href=url;a.download='rdl-session.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }return;}
+  if(act==='findSlot'){const slot=findSlot(D,date);if(!slot){flash('No available 90-minute studio slot in the next 21 days.');return;}date=slot.date;daily=true;render();requestForm(D,'Studio',{},slot.date,slot.start);return;}
+  if(act==='groupStudio'){const g=[...new Set([...D.user.shows,...D.user.teams])][Number(arg)];if(g)requestForm(D,'Studio',{details:{group:g}});return;}
+  if(act==='groupRequests'){const g=[...new Set([...D.user.shows,...D.user.teams])][Number(arg)];navigate('requests');const input=$('[name=search]');if(input&&g){input.value=g;filterRequests(D);}return;}
   if(act==='new')requestForm(D,arg,{},page==='bookings'&&date>today()?date:undefined);
   if(act==='edit'){const r=byId(D.requests,arg);requestForm(D,r.kind,r);}
   if(act==='slot')requestForm(D,'Studio',{},arg,hh(+val));
@@ -370,6 +396,7 @@ document.addEventListener('input',e=>{
  if(e.target.closest('dialog')){
   return updateFields(D,e.target.name);
  }
+ if(e.target.name==='calendarDate'&&e.target.value){date=e.target.value;render();return;}
  if($('#directory'))filterMembers(D);
  if($('#requests'))filterRequests(D,page==='appointments'?'Appointment':null);
 });
@@ -390,4 +417,6 @@ setInterval(()=>{
  backgroundRefresh();
 },30000);
 window.addEventListener('focus',backgroundRefresh);
+window.addEventListener('offline',()=>syncState(true));
+window.addEventListener('online',backgroundRefresh);
 document.addEventListener('visibilitychange',backgroundRefresh);

@@ -5,7 +5,7 @@ import handle from '../api/portal.mjs';
 
 const config=JSON.parse(await readFile('vercel.json','utf8'));
 const aliases=new RegExp('^/'+config.rewrites[0].source.slice(9)+'$');
-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
 const port=Number(process.env.PORT||3811);
 process.env.PORTAL_ORIGIN='http://localhost:'+port;
 http.createServer(async(req,res)=>{

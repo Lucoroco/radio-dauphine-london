@@ -1,0 +1,25 @@
+{
+  "id": "/dashboard",
+  "name": "Radio Dauphine London Members",
+  "short_name": "RDL Members",
+  "description": "Private workspace for Radio Dauphine London members",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#173ad1",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/rdl-social-square.png",
+      "sizes": "1200x1200",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

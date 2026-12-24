@@ -5,8 +5,10 @@ export const roles=['Executive Board','Head of Show','Head of Team','Team Member
 const grants={booking:'Request studio bookings and equipment',studio:'Manage studio requests and blocks',equipment:'Manage equipment loans',announcements:'Publish announcements'};
 const eligible=p=>p.email&&p.roles.length;
 export function directory(D){
+ const states=['Active','Invited','Directory','Disabled'];
+ const counts=[['Total',D.members.length],...states.map(s=>[s,D.members.filter(p=>p.status===s).length])];
  return title('Members',button('refreshMembers','Refresh','','')+button('member','Add member','primary','plus'))+
- `<div class="filters">${field('q','Search members','','search','placeholder="Name, show, team or email"')}
+ `<div class="metric-grid member-metrics">${counts.map(([t,n])=>`<div class="metric"><strong>${n}</strong><small>${t}</small></div>`).join('')}</div><div class="filters">${field('q','Search members','','search','placeholder="Name, show, team or email"')}
  ${select('role','Role',['All roles',...roles])}${select('access','Login status',['All accounts','Directory','Invited','Active','Disabled'])}</div>
  <section id="directory">${profiles(D.members)}</section>`;
 }
@@ -52,7 +54,7 @@ export function settings(D){
  return title('Portal settings')+`<div class="split"><section><h2>Studio access</h2>${form('settings',
  field('studio','Studio name',s.studio)+`<div class="grid">${field('opening','Open from',hh(s.opening),'time','required step="1800"')+field('closing','Close at',hh(s.closing),'time','required step="1800"')}</div>`+
  area('instructions','Access instructions on confirmations',s.instructions)+area('guidelines','Studio guidelines',s.guidelines),submit('Save settings'))}</section>
- <div><section><h2>Connections</h2><p>Notification emails ${status(I.mail?'Connected':'Not configured')}</p><p>Google Calendar ${status(I.calendar?'Connected':'Not configured')}</p><small>${I.pending??0} pending deliveries · ${I.retries} awaiting retry</small>${I.pending?button('retryDelivery','Retry deliveries','primary','mail'):''}</section>
+ <div><section><h2>Connections</h2><p>Notification emails ${status(I.mail?'Configured':'Not configured')}</p><p>Google Calendar ${status(I.calendar?'Configured':'Not configured')}</p><small>Configured means credentials are present; delivery is not independently verified.</small><small>${I.pending??0} pending deliveries · ${I.retries} awaiting retry</small>${I.pending?button('retryDelivery','Retry deliveries','primary','mail'):''}</section>
  <section><h2>Recent changes</h2>${D.activity.slice(0,6).map(a=>`<p>${esc(a.message)}<small>${esc(a.actor_name)} · ${short(a.created_at)}</small></p>`).join('')}</section></div></div>`;
 }
 export function resources(D){

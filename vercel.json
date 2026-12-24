@@ -47,7 +47,7 @@
       ]
     },
     {
-      "source": "/:section(members|login|dashboard|bookings|resources|admin|equipment|appointments|requests|notifications|settings)",
+      "source": "/:section(members|login|dashboard|bookings|resources|admin|equipment|appointments|requests|notifications|settings|groups|announcements|analytics)",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -136,7 +136,7 @@
   ],
   "rewrites": [
     {
-      "source": "/:section(members|login|dashboard|bookings|resources|admin|equipment|appointments|requests|notifications|settings)",
+      "source": "/:section(members|login|dashboard|bookings|resources|admin|equipment|appointments|requests|notifications|settings|groups|announcements|analytics)",
       "destination": "/portal/index.html"
     }
   ],

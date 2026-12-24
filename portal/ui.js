@@ -9,6 +9,7 @@ const paths={
   requests:'M8 5H4v16h16V5h-4M8 3h8v4H8z M8 14l3 3 5-6',
   notifications:'M5 10a7 7 0 1 1 14 0q0 5 2 7H3q2-2 2-7M10 20q2 2 4 0',
   resources:'M4 3h11l5 5v13H4z M14 3v6h6M8 12h8M8 16h6',
+  groups:'M3 5h7l2 3h9v12H3z', announcements:'M3 10h5l11-6v16l-11-6H3z M8 14l2 7',analytics:'M4 20V4m0 16h17M8 16v-5m5 5V7m5 9V3',
   settings:'M3 7h3m5 0h10M6 4h5v6H6zM3 17h10m5 0h3m-8-3h5v6h-5z',
   mic:'M8 6a4 4 0 0 1 8 0v6a4 4 0 1 1-8 0zM5 11a7 7 0 0 0 14 0M12 18v4M9 22h6',
   plus:'M5 12h14M12 5v14', arrow:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7-7-7 7 7 7',

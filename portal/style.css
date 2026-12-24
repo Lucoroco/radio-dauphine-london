@@ -224,3 +224,63 @@ dd{margin:0}
 .section-enter{animation:portal-section-enter .16s ease-out both}
 @keyframes portal-section-enter{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.section-enter{animation:none}}
+
+/* Workspace improvements, shared RDL palette; no additional web fonts or libraries. */
+[hidden]{display:none!important}
+.workspace-subtitle{margin:-7px 0 12px;color:var(--muted);font-size:.92rem}
+.attention,.next-session{margin:0 0 16px;padding:17px 20px}
+.next-session{background:#f4f7ff;border-color:#dbe4fa}
+.attention .entry:first-of-type,.next-session .entry:first-of-type{padding-top:12px}
+.quick-actions{margin:14px 0 16px}.quick-actions h2{margin-bottom:10px;font-size:1.04rem}
+.subheading{margin-top:20px;margin-bottom:8px}
+.small-note{font-size:.86rem}
+.muted{color:var(--muted)}
+.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 18px}
+.member-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
+.metric{border:1px solid var(--line);border-radius:13px;padding:14px;background:#fff}
+.metric strong{font-size:1.65rem;display:block;line-height:1.2;font-variant-numeric:tabular-nums}
+.metric small{margin-top:6px}
+.bar-row{margin-top:15px}.bar-row progress{appearance:none;display:block;width:100%;height:9px;border:0;border-radius:20px;margin-top:8px;background:#edf1fa}
+progress::-webkit-progress-bar{background:#edf1fa;border-radius:20px}progress::-webkit-progress-value{background:var(--blue);border-radius:20px}progress::-moz-progress-bar{background:var(--blue);border-radius:20px}
+.timeline{list-style:none;padding-left:9px;margin:12px 0 4px;border-left:2px solid #dfe6f5}
+.timeline li{position:relative;padding:0 0 13px 15px;font-size:.88rem}
+.timeline li:before{content:"";position:absolute;left:-15px;top:5px;width:9px;height:9px;border:2px solid white;border-radius:50%;background:var(--blue)}
+.calendar-tools{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-top:12px}
+.calendar-tools label{max-width:180px}.step-label{color:var(--blue);font-weight:700;font-size:.85rem}
+.booking-step{display:flex;flex-direction:column;gap:14px}
+.booking-step .notice{margin:0}
+.sync-state{background:#fff3d8;color:#714d13;text-align:center;padding:8px 12px;font-size:.85rem}
+nav.mobile-nav{display:none}
+@media(max-width:980px){
+ aside{position:fixed;top:0;bottom:0;max-height:100dvh;overflow:auto;padding:64px 5% 90px;z-index:7}
+ .sample aside{padding:64px 5% 90px;z-index:7}
+ body:has(aside.expanded) header .compact{position:fixed;top:12px;right:4vw;z-index:8}
+ body:has(aside.expanded){overflow:hidden}
+ .workspace main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+ nav.mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:6;justify-content:space-around;gap:2px;background:#fff;border-top:1px solid var(--line);margin:0;padding:7px 4px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px #12297f0b}
+ .mobile-nav a,.mobile-nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;font-size:.67rem;font-weight:650;color:var(--muted)}
+ .mobile-nav [aria-current]{color:var(--blue)}
+ .mobile-nav [aria-current] svg{stroke-width:2.5}
+ #toast:not(:empty){bottom:calc(78px + env(safe-area-inset-bottom))}
+}
+@media(max-width:680px){
+ .workspace main{padding-top:12px}
+ .kicker{margin-bottom:5px}.heading{margin-bottom:10px;gap:8px}.workspace-subtitle{margin:0 0 10px}
+ .stats{margin:12px 0;padding:10px 0}
+ .stats.four{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .stats.four a{border:0;padding:5px 8px;flex-direction:row;align-items:center;gap:7px}
+ .stats.four a:nth-child(even){border-left:1px solid var(--line)}
+ .attention,.next-session{padding:13px 15px;margin-bottom:12px}
+ .quick-actions{margin:12px 0}.quick-actions .actions{gap:7px}
+ .quick-actions .btn{flex:1 1 43%;min-width:0;justify-content:flex-start}
+ .metric-grid,.member-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .metric{padding:11px}.metric strong{font-size:1.45rem}
+ .calendar-tools{gap:8px}.calendar-tools label{max-width:100%;flex:1}
+ .tile{padding:12px}.tile .disc{margin-bottom:7px}
+ .booking-step{gap:11px}
+ dialog{max-height:94dvh;padding:16px}
+ dialog>.row:first-child{margin-bottom:10px;padding-bottom:10px}
+ dialog form>.actions{position:sticky;bottom:-16px;background:white;border-top:1px solid var(--line);padding:10px 0 4px;z-index:1}
+ .filters label{min-width:110px}
+}
+@media print{header,aside,.mobile-nav,.heading .actions,.sample-banner,#toast{display:none!important}.workspace{display:block;width:100%}.workspace main{padding:0}section,.metric{break-inside:avoid}}

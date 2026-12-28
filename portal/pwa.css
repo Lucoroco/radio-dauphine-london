@@ -12,3 +12,6 @@ body.nav-open .rdl-pwa-card,body:has(dialog[open]) .rdl-pwa-card{visibility:hidd
 @keyframes rdl-pwa-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:861px){.rdl-pwa-card{display:none!important}}
 @media(prefers-reduced-motion:reduce){.rdl-pwa-card{animation:none}}
+
+.rdl-pwa-card [hidden]{display:none!important}
+.rdl-pwa-card button:disabled{opacity:.65;cursor:wait}

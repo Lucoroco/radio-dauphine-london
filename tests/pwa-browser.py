@@ -9,7 +9,7 @@ with sync_playwright() as pw:
         pg=ctx.new_page()
         pg.goto(base+'/')
         pg.locator('.rdl-pwa-card').wait_for(timeout=7000)
-        assert pg.evaluate("document.querySelector('link[rel=manifest]').href.endsWith('/portal/manifest.webmanifest')")
+        assert pg.evaluate("document.querySelector('link[rel=manifest]').href.endsWith('/portal/manifest.webmanifest') && document.querySelector('link[rel=manifest]').crossOrigin === 'use-credentials'")
         assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
         assert pg.locator('.rdl-pwa-card').bounding_box()['y']>=0
         # Simulate the native Android install event; iOS always shows manual instructions.
@@ -18,8 +18,9 @@ with sync_playwright() as pw:
                 e.prompt=async()=>{window.prompted=true};e.userChoice=Promise.resolve({outcome:'accepted'});window.dispatchEvent(e)}""")
             pg.get_by_role('button',name='Install RDL App').click()
             assert pg.evaluate('window.prompted')
+            pg.evaluate("window.dispatchEvent(new Event('appinstalled'))")
         else:
-            pg.get_by_role('button',name='Install RDL App').click()
+            pg.get_by_role('button',name='How to install on iPhone').click()
             assert pg.get_by_text('Select Add to Home Screen.').is_visible()
             pg.get_by_role('button',name='Maybe later').click()
         pg.locator('.rdl-pwa-card').wait_for(state='detached')

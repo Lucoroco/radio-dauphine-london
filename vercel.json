@@ -4,6 +4,12 @@
   ],
   "headers": [
     {
+      "source": "/portal/manifest.webmanifest",
+      "headers": [
+        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }
+      ]
+    },
+    {
       "source": "/sw.js",
       "headers": [
         {

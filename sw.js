@@ -9,17 +9,36 @@ self.addEventListener('push',event=>{
   event.waitUntil(self.registration.showNotification(
     typeof payload.title==='string'?payload.title.slice(0,100):'Radio Dauphine London',
     {body:typeof payload.body==='string'?payload.body.slice(0,180):'Open RDL to view your update.',
-      icon:'/portal/icon-192.png',badge:'/assets/rdl-favicon-64.v1.png',
+      icon:'/portal/notification-icon.v1.png',badge:'/portal/notification-badge.v1.png',
       tag:typeof payload.tag==='string'?payload.tag:'rdl-update',data:{url}}
   ));
 });
 self.addEventListener('notificationclick',event=>{
+  const path=safeRoutes.has(event.notification.data?.url)?event.notification.data.url:'/notifications';
+  const url=new URL(path,self.location.origin).href;
   event.notification.close();
-  const url=new URL(safeRoutes.has(event.notification.data?.url)?event.notification.data.url:'/notifications',self.location.origin).href;
   event.waitUntil((async()=>{
-    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-    const client=windows.find(c=>new URL(c.url).origin===self.location.origin&&safeRoutes.has(new URL(c.url).pathname));
-    if(client){try{await client.navigate(url);await client.focus();return;}catch{}}
+    // Focus first, while the notification tap still grants user activation.
+    let windows=[];
+    try{windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});}catch{}
+    const client=windows.find(c=>c.url===url)||windows.find(c=>{
+      const current=new URL(c.url);
+      return current.origin===self.location.origin&&(safeRoutes.has(current.pathname)||current.pathname==='/login'||current.pathname==='/resources'||current.pathname==='/groups'||current.pathname==='/admin'||current.pathname==='/settings'||current.pathname==='/analytics');
+    });
+    if(client){
+      try{
+        await client.focus();
+        if(client.url===url){
+          // Reopen the inbox even if the previous tap already consumed ?chat=1.
+          if(path==='/dashboard?chat=1')client.postMessage({type:'RDL_NOTIFICATION_CLICK',path});
+          return;
+        }
+        const navigated=await client.navigate(url);
+        if(navigated){await navigated.focus();return;}
+      }catch{}
+    }
+    // A discarded window, null navigation result, or unavailable focus must
+    // never silently swallow the tap. Let the OS launch the installed PWA.
     await self.clients.openWindow(url);
   })());
 });

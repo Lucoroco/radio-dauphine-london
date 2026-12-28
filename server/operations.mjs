@@ -122,7 +122,7 @@ async function chat(db,u,d){
   const rate=await db.one("SELECT count(*)::int AS n FROM direct_messages WHERE sender=$1 AND sent_at>now()-interval '1 minute'",[u.id]);
   check(rate.n<20,'Please wait before sending more messages.',429);
   const sent=await db.one('INSERT INTO direct_messages(sender,recipient,body,client_id) VALUES($1,$2,$3,$4) RETURNING id',[u.id,peer,body,client]);
-  await queuePush(db,peer,null,null,{title:'New RDL message',body:'Open your RDL inbox to read your message.',url:'/dashboard?chat=1'});
+  await queuePush(db,peer,null,null,{title:'New inbox message',body:'Open RDL',url:'/dashboard?chat=1'});
   return {id:sent.id};
 }
 export async function operate(db,user,data){

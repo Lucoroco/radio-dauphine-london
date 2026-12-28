@@ -73,3 +73,25 @@ test('persistent and flash announcements notify active members; flash does not o
  await assert.rejects(change(db,president,{action:'announce',mode:'flash',announcement:' '},'https://rdl.example','session'),e=>e.status===400);
  await assert.rejects(change(db,{id:2,president:false,permissions:[]},{action:'announce',mode:'flash',announcement:'No'},'https://rdl.example','session'),e=>e.status===403);
 });
+
+test('notification taps focus a running app before navigation, and reopen its inbox on repeated taps',async()=>{
+  const handlers={},calls=[];
+  const client={url:'https://rdl.example/dashboard',focus:async()=>{calls.push('focus');return client;},navigate:async url=>{calls.push(url);client.url=url;return client;},postMessage:msg=>calls.push(msg.type+':'+msg.path)};
+  const self={location:{origin:'https://rdl.example'},addEventListener:(name,fn)=>handlers[name]=fn,clients:{matchAll:async()=>[client],openWindow:async url=>calls.push('open:'+url)}};
+  vm.runInNewContext(readFileSync(new URL('../sw.js',import.meta.url),'utf8'),{self,URL});
+  let pending;const tap=()=>handlers.notificationclick({notification:{close(){},data:{url:'/dashboard?chat=1'}},waitUntil:p=>pending=p});
+  tap();await pending;
+  assert.deepEqual(calls,['focus','https://rdl.example/dashboard?chat=1','focus']);
+  calls.length=0;tap();await pending;
+  assert.deepEqual(calls,['focus','RDL_NOTIFICATION_CLICK:/dashboard?chat=1']);
+});
+test('notification taps launch the application when an existing client cannot navigate or focus',async()=>{
+  for(const failure of ['null navigation','focus rejection','match rejection']){
+    const handlers={},calls=[];
+    const client={url:'https://rdl.example/dashboard',focus:async()=>{if(failure==='focus rejection')throw Error('window unavailable');},navigate:async()=>null};
+    const self={location:{origin:'https://rdl.example'},addEventListener:(name,fn)=>handlers[name]=fn,clients:{matchAll:async()=>{if(failure==='match rejection')throw Error('unavailable');return [client];},openWindow:async url=>calls.push(url)}};
+    vm.runInNewContext(readFileSync(new URL('../sw.js',import.meta.url),'utf8'),{self,URL});
+    let pending;handlers.notificationclick({notification:{close(){},data:{url:'/dashboard?chat=1'}},waitUntil:p=>pending=p});await pending;
+    assert.deepEqual(calls,['https://rdl.example/dashboard?chat=1']);
+  }
+});

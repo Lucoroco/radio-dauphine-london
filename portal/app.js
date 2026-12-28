@@ -9,6 +9,8 @@ import {directory,profile,editMember,manage,notifications,resources,settings,fil
 const root=$('#app'),dialog=$('dialog');
 const demo=location.pathname==='/portal/preview.html';
 const query=new URLSearchParams(location.search);
+const notificationRoutes=new Set(['/dashboard','/dashboard?chat=1','/requests','/appointments','/equipment','/bookings','/notifications','/announcements']);
+const afterLogin=notificationRoutes.has(location.pathname+location.search)?location.pathname+location.search:'/dashboard';
 const demoRole=query.get('view')==='member'?'member':'president';
 const navPath=k=>demo?'/portal/preview.html?section='+encodeURIComponent(k)+'&view='+demoRole:'/'+k;
 let D,page=location.pathname.slice(1),date=today(),daily=matchMedia('(max-width:760px)').matches;
@@ -261,7 +263,7 @@ async function save(data){
  ++serial;
  const result=await api(data);
  if(data.action==='signout'){await logoutPush();location.replace('/members');return;}
- if(['login','activate'].includes(data.action)){key=null;location.replace(query.has('chat')?'/dashboard?chat=1':'/dashboard');return;}
+ if(['login','activate'].includes(data.action)){key=null;location.replace(afterLogin);return;}
  dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
  if(data.action==='request'&&['Studio','Appointment','Street Interview'].includes(result.kind)&&result.status==='Pending'){
   requestReceipt(result.kind,!!data.id);
@@ -422,6 +424,12 @@ document.addEventListener('change',async e=>{
 });
 dialog.addEventListener('cancel',e=>{if(dialog.dataset.onboarding==='true'){e.preventDefault();return;}dialog.innerHTML=''});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+if(!demo&&'serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',event=>{
+ if(event.data?.type!=='RDL_NOTIFICATION_CLICK'||event.data.path!=='/dashboard?chat=1')return;
+ if(D&&!D.user.must_change_password){mountChat(api,D.user,D.unread_messages,true);return;}
+ // If signed out or still loading, retain the inbox destination through login.
+ if(!query.has('chat'))location.assign('/dashboard?chat=1');
+});
 if(demo){
  import('./demo-data.js').then(({sampleWorkspace})=>{D=sampleWorkspace(demoRole==='member');render()}).catch(e=>{root.textContent='Preview unavailable.'});
 }

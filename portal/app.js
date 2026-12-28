@@ -1,3 +1,4 @@
+import {configurePush,clearPushPrompt,logoutPush} from './push-client.js';
 import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,requestReceipt,short,time,today,shift,hh,london} from './ui.js';
 import {rows,open,review,can,canRequest,findSlot,bookingAdvance,calendar,inventory,item,requestForm,participant,updateFields,list,filterRequests,detail,propose} from './requests.js';
 import {profileWizard,profileAction,photoChange,passwordForm,accountModal} from './profile.js';
@@ -23,6 +24,7 @@ const routes={dashboard:'Overview',bookings:'Studio bookings',equipment:'Equipme
 const link=(k,name=routes[k])=>`<a href="${navPath(k)}" ${k===page?'aria-current="page"':''}>${icon(k)}${name}</a>`;
 const wave=()=>`<svg class="wave" aria-hidden="true" viewBox="0 0 360 180" fill="none">${[31,53,75,97,119,141,163].map(r=>`<circle cx="211" cy="90" r="${r}" stroke="currentColor" stroke-width="1.5"/>`).join('')}<circle cx="211" cy="90" r="52" fill="#ffffff"/><g stroke="#183ddd" stroke-linecap="round" stroke-width="6">${[15,32,55,26,40,18,8].map((h,i)=>`<path d="M${178+i*11} ${90-h/2}v${h}"/>`).join('')}</g></svg>`;
 function login(issue='',sessionExpired=false){
+ clearPushPrompt();
  ++serial;lastRefresh=0;scrollPositions.clear();D=null;dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
  const activation=!!key;
  root.innerHTML=head('<a class="exit" href="/">Back to RDL '+icon('arrow')+'</a>')+`<main class="auth">
@@ -63,6 +65,7 @@ function dashboard(){
 }
 function render(navigation=false,keepMain=false){
  const u=D.user;
+ if(!demo&&!u.must_change_password)configurePush(api,u,()=>D?.user.id===u.id&&!D.user.must_change_password).catch(()=>{});
  if(u.must_change_password){
    root.innerHTML=head()+`<main class="auth"><div class="credentials"><h2>Choose your new password</h2><p>Your temporary password must be changed before accessing your dashboard.</p>${passwordForm(false)}${button('logout','Sign out')}</div></main>`;
    return;
@@ -150,6 +153,7 @@ function refresh(auto=false,force=false){
    const changed=D&&current.user.id!==D.user.id;
    const accessChanged=D&&JSON.stringify([current.user.president,current.user.roles,current.user.permissions,current.user.must_change_password])!==JSON.stringify([D.user.president,D.user.roles,D.user.permissions,D.user.must_change_password]);
    if(changed||accessChanged){
+     clearPushPrompt();
      dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;D=current;lastRefresh=Date.now();
      if(changed){scrollPositions.clear();page='dashboard';history.replaceState(null,'','/dashboard');}
      render();
@@ -252,7 +256,7 @@ async function save(data){
  const actor=D?.user.id;
  ++serial;
  const result=await api(data);
- if(data.action==='signout'){location.replace('/members');return;}
+ if(data.action==='signout'){await logoutPush();location.replace('/members');return;}
  if(['login','activate'].includes(data.action)){key=null;location.replace('/dashboard');return;}
  dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
  if(data.action==='request'&&['Studio','Appointment','Street Interview'].includes(result.kind)&&result.status==='Pending'){

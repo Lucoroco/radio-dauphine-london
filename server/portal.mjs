@@ -1,3 +1,4 @@
+import {pushConfig,subscribePush,pushCopy} from './push.mjs';
 import {check,digest} from './db.mjs';
 import {publicFields,manageMember,string,can,updateOwnProfile,changeOwnPassword} from './members.mjs';
 import {schedule,count,clock,peak,manager,canRequest} from './requests.mjs';
@@ -27,7 +28,7 @@ export async function overview(db,user) {
     ${user.president?aggregate(`SELECT a.*,p.name AS actor_name FROM activity a
       LEFT JOIN people p ON a.actor=p.id ORDER BY a.id DESC LIMIT 1000`):"'[]'::json"} AS activity,
     ${user.president?"(SELECT count(*)::int FROM jobs WHERE attempts>0)":"0"} AS retries,
-    ${user.president?"(SELECT count(*)::int FROM jobs WHERE kind<>'reminder')":"0"} AS pending
+    ${user.president?"(SELECT count(*)::int FROM jobs WHERE kind<>'reminder' AND due<=now())":"0"} AS pending
     `,[user.id,user.president,manager(user,'Studio'),manager(user,'Equipment')]);
   const {retries,pending,...data}=snapshot;
   const integrations=user.president?{
@@ -48,11 +49,14 @@ export async function change(db,user,data,origin,key) {
   check(data.actor===undefined || data.actor===user.id,'Your signed-in account changed. Refresh and try again.',409);
   if(action==='retryDelivery'){check(user.president);return {message:'Delivery retry requested. Check the connection status.'};}
   if(action==='signout'){
+    await db.all('DELETE FROM push_subscriptions WHERE person=$1 AND session_token=$2',[user.id,digest(key)]);
     await db.all('DELETE FROM sessions WHERE token=$1',[digest(key)]);
     return {};
   }
   if(action==='changePassword')return changeOwnPassword(db,user,data,key);
   check(!user.must_change_password,'Change your temporary password first.',403);
+  if(action==='pushConfig')return pushConfig(db,origin);
+  if(action==='subscribePush')return subscribePush(db,user,data,origin,key);
   if(action==='saveProfile')return updateOwnProfile(db,user,data);
   if(['saveMember','invite','sendInvite','disable','emailMember','setTemporaryPassword'].includes(action)) return manageMember(db,user,data,origin);
   if(['request','decide'].includes(action)) return schedule(db,user,data);
@@ -104,6 +108,9 @@ export async function change(db,user,data,origin,key) {
     await db.all('UPDATE settings SET announcement=$1 WHERE id=1',[announcement]);
     if(announcement) await db.all(`INSERT INTO notifications(person,message) SELECT id,'New announcement on your dashboard'
       FROM people WHERE status='Active' AND id<>$1`,[user.id]);
+    if(announcement) await db.all(`INSERT INTO jobs(kind,person,payload)
+      SELECT 'push',p.id,$1 FROM people p WHERE p.status='Active' AND p.id<>$2
+      AND EXISTS(SELECT 1 FROM push_subscriptions s WHERE s.person=p.id)`,[pushCopy('Announcement'),user.id]);
     message=announcement?'Announcement published':'Announcement removed';
   } else check(false,'Unknown action.',400);
   await db.all('INSERT INTO activity(actor,message) VALUES($1,$2)',[user.id,message]);

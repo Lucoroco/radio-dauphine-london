@@ -1,6 +1,25 @@
 {
-  "regions": ["lhr1"],
+  "regions": [
+    "lhr1"
+  ],
   "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
     {
       "source": "/assets/:file(.*\\.v1\\.webp)",
       "headers": [
@@ -146,5 +165,11 @@
     }
   },
   "buildCommand": "node scripts/package-public.mjs",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "crons": [
+    {
+      "path": "/api/portal?worker=1",
+      "schedule": "0 8 * * *"
+    }
+  ]
 }

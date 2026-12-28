@@ -1,3 +1,4 @@
+import {waitUntil} from '@vercel/functions';
 import {check,PortalError,transaction} from '../server/db.mjs';
 import {session,signIn} from '../server/members.mjs';
 import {overview,change} from '../server/portal.mjs';
@@ -32,7 +33,7 @@ export default async function handle(req,res){
       if(url.searchParams.has('worker')){
         check(process.env.CRON_SECRET && req.headers.authorization==='Bearer '+process.env.CRON_SECRET);
         const {deliver}=await import('../server/delivery.mjs');
-        await deliver();
+        await deliver(null,false,true);
         return json({ok:true});
       }
       const pdf=url.searchParams.get('confirmation');
@@ -63,8 +64,10 @@ export default async function handle(req,res){
         'Email was not accepted by Resend. Check the RDL email connection and try again. Your draft is still available.',502);
       return json({message:'Invitation email accepted for delivery.'});
     }
-    if(['request','decide','emailMember','retryDelivery'].includes(data.action)) {
-      try { const {deliver}=await import('../server/delivery.mjs'); await deliver(result.id&&['request','decide'].includes(data.action)?result.id:null,data.action==='retryDelivery'); } catch { console.warn('Pending delivery will be retried.'); }
+    if(['request','decide','emailMember','retryDelivery','announce'].includes(data.action)) {
+      const task=import('../server/delivery.mjs').then(({deliver})=>deliver(result.id&&['request','decide'].includes(data.action)?result.id:null,data.action==='retryDelivery')).catch(()=>console.warn('Pending delivery will be retried.'));
+      // Delivery is durable and must not postpone the request completion animation.
+      if(process.env.VERCEL==='1')waitUntil(task);else await task;
     }
     return json(result);
   } catch(error) {

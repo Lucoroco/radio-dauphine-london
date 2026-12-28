@@ -9,9 +9,10 @@ test('only president can set a temporary password, which is hashed and revokes s
  const data={action:'setTemporaryPassword',id:4,password:'temporary-test-1234'};
  await assert.rejects(manageMember(db,{president:false},data,''),e=>e.status===403);
  await manageMember(db,{president:true,id:1},data,'');
- assert.match(ops[0][0],/DELETE FROM sessions/);
- assert.match(ops[1][0],/must_change_password=true/);
- assert.ok(await matches(data.password,ops[1][1][0]));
+ assert.ok(ops.some(([q])=>q.includes('DELETE FROM sessions')));
+ assert.ok(ops.some(([q])=>q.includes('DELETE FROM push_subscriptions')));
+ const passwordUpdate=ops.find(([q])=>q.includes('must_change_password=true'));
+ assert.ok(await matches(data.password,passwordUpdate[1][0]));
  assert.ok(!JSON.stringify(ops).includes(data.password));
  person.president=true;
  await assert.rejects(manageMember(db,{president:true,id:1},data,''),e=>e.status===403);

@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createECDH,randomBytes} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {validSubscription,pushConfig,subscribePush,queuePush,pushCopy} from '../server/push.mjs';
+import {change} from '../server/portal.mjs';
+
+function example(endpoint='https://fcm.googleapis.com/fcm/send/test') {
+  const e=createECDH('prime256v1');e.generateKeys();
+  return {endpoint,keys:{p256dh:e.getPublicKey().toString('base64url'),auth:randomBytes(16).toString('base64url')}};
+}
+test('push subscriptions restrict requests to allowed browser push services and valid cryptographic keys',()=>{
+  assert.equal(validSubscription(example()),true);
+  assert.equal(validSubscription(example('https://web.push.apple.com/Qtest')),true);
+  assert.equal(validSubscription(example('https://updates.push.services.mozilla.com/wpush/v2/x')),true);
+  for(const endpoint of ['http://fcm.googleapis.com/x','https://fcm.googleapis.com.evil.example/x','https://fcm.googleapis.com@evil.example/x','https://127.0.0.1/x','https://fcm.googleapis.com:444/x','https://push.apple.com.evil.example/x'])assert.equal(validSubscription(example(endpoint)),false);
+  assert.equal(validSubscription({...example(),keys:{p256dh:'abc',auth:'bad'}}),false);
+});
+test('VAPID private key stays in server-only storage, public key is returned',async()=>{
+  let generated;
+  const db={one:async(sql,params)=>{
+    if(sql.startsWith('SELECT'))return null;
+    generated=params;return {public_key:params[1]};
+  }};
+  const result=await pushConfig(db,'https://example.test');
+  assert.equal(result.publicKey,generated[1]);assert.equal(result.publicKey.length,87);
+  assert.equal(generated[2].length,43);assert.deepEqual(Object.keys(result),['publicKey']);
+});
+test('subscription identity is derived from the session and login revokes the correct subscription only',async()=>{
+  const ops=[],db={one:async()=>({origin:'https://example.test'}),all:async(sql,args)=>ops.push({sql,args})};
+  const s=example();
+  await subscribePush(db,{id:5},{subscription:s,person:99},'https://example.test','session-token');
+  assert.equal(ops[0].args[2],5);assert.notEqual(ops[0].args[3],'session-token');
+  assert.ok(ops[1].sql.includes('LIMIT 10'));
+  ops.length=0;await change(db,{id:5},{action:'signout'},'https://example.test','session-token');
+  assert.deepEqual(ops[0].args.slice(0,1),[5]);assert.match(ops[0].sql,/session_token/);
+  await assert.rejects(change(db,{id:5,must_change_password:true},{action:'subscribePush',subscription:s},'https://example.test','session-token'),e=>e.status===403);
+});
+test('push copy contains no personal data, and reminder has a future due date',async()=>{
+  const ops=[],db={all:async(sql,args)=>ops.push({sql,args})};
+  const payload=pushCopy('Appointment','Confirmed');assert.deepEqual(payload,{title:'Appointment confirmed',body:'Open RDL to view the details.',url:'/appointments'});
+  const due=new Date(Date.now()+3600000);
+  await queuePush(db,5,12,2,{...pushCopy('Studio','Confirmed',true),reminder:true},due);
+  assert.deepEqual(ops[0].args.slice(0,3),[5,12,2]);assert.equal(ops[0].args[4],due);
+});
+test('worker handles push and safe same-origin navigation without any private fetch cache',async()=>{
+  const handlers={},notices=[],windows=[];
+  const self={location:{origin:'https://rdl.example'},addEventListener:(name,fn)=>handlers[name]=fn,registration:{showNotification:async(...a)=>notices.push(a)},clients:{matchAll:async()=>[],openWindow:async url=>windows.push(url)}};
+  vm.runInNewContext(readFileSync(new URL('../sw.js',import.meta.url),'utf8'),{self,URL});
+  let pending;handlers.push({data:{json:()=>({title:'Appointment confirmed',body:'Open RDL.',url:'https://evil.example'})},waitUntil:p=>pending=p});await pending;
+  assert.equal(notices[0][1].data.url,'/notifications');assert.equal(handlers.fetch,undefined);
+  handlers.notificationclick({notification:{close(){},data:{url:'/appointments'}},waitUntil:p=>pending=p});await pending;
+  assert.deepEqual(windows,['https://rdl.example/appointments']);
+});

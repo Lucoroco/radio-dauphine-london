@@ -1,3 +1,4 @@
+import {sendPush} from './push.mjs';
 import {transaction,digest} from './db.mjs';
 
 import {GoogleAuth} from 'google-auth-library';
@@ -77,7 +78,7 @@ export async function sendInvitation(recipient,link,draft){
     return response.ok;
   } catch { return false; }
 }
-async function claim(requestId=null, retry=false){
+async function claim(requestId=null, retry=false, scheduled=false){
   const mailReady=!!(process.env.RESEND_API_KEY && process.env.MAIL_FROM), calendarReady=!!(process.env.GOOGLE_CALENDAR_ID && process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
   return transaction(async db=>{
     const reminders=mailReady?await db.all(`DELETE FROM jobs WHERE kind='reminder' AND due<=now() RETURNING *`):[];
@@ -88,17 +89,18 @@ async function claim(requestId=null, retry=false){
         [job.person,job.request,{message:'Upcoming studio booking #'+job.request+' · check your recording time'}]);
     }
     return db.all(`UPDATE jobs SET leased_until=now()+interval '2 minutes' WHERE id IN (
-      SELECT id FROM jobs j WHERE (due<=now() OR ($4 AND kind<>'reminder')) AND kind<>'reminder' AND (leased_until IS NULL OR leased_until<now())
-        AND ((kind='calendar' AND $2) OR (kind IN ('mail','direct') AND $3))
+      SELECT id FROM jobs j WHERE (due<=now() OR ($5 AND kind='push' AND payload->>'reminder'='true' AND due<=now()+interval '12 hours') OR ($4 AND kind<>'reminder' AND NOT (kind='push' AND COALESCE(payload->>'reminder','false')='true'))) AND kind<>'reminder' AND (leased_until IS NULL OR leased_until<now())
+        AND ((kind='push' AND attempts<8) OR (kind='calendar' AND $2) OR (kind IN ('mail','direct') AND $3))
         AND (kind<>'calendar' OR NOT EXISTS (SELECT 1 FROM jobs older WHERE older.kind='calendar' AND older.request=j.request AND older.id<j.id))
-      ORDER BY (j.request IS NOT DISTINCT FROM $1::int) DESC,id LIMIT 10 FOR UPDATE SKIP LOCKED) RETURNING *`,[requestId,calendarReady,mailReady,retry]);
+      ORDER BY (j.request IS NOT DISTINCT FROM $1::int) DESC,id LIMIT 50 FOR UPDATE SKIP LOCKED) RETURNING *`,[requestId,calendarReady,mailReady,retry,scheduled]);
   });
 }
-export async function deliver(requestId=null,retry=false){
-  const jobs=await claim(requestId,retry);
+export async function deliver(requestId=null,retry=false,scheduled=false){
+  const jobs=await claim(requestId,retry,scheduled);
   await Promise.all(jobs.map(async job=>{
     try {
       if(job.kind==='calendar') await syncCalendar(job);
+      else if(job.kind==='push')await sendPush(job);
       else await sendEmail(job);
       await transaction(({all})=>all('DELETE FROM jobs WHERE id=$1',[job.id]));
     } catch {

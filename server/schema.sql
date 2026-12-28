@@ -83,3 +83,15 @@ CREATE TABLE IF NOT EXISTS jobs (
   request int REFERENCES requests, revision int, payload jsonb NOT NULL DEFAULT '{}',
   due timestamptz NOT NULL DEFAULT now(), attempts int NOT NULL DEFAULT 0, leased_until timestamptz
 );
+
+-- Web Push keys and subscriptions (also in push-schema.sql for existing installations).
+CREATE TABLE IF NOT EXISTS push_keys (
+  origin text PRIMARY KEY, public_key text NOT NULL, private_key text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint text PRIMARY KEY, origin text NOT NULL REFERENCES push_keys(origin),
+  person int NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  session_token text NOT NULL, p256dh text NOT NULL, auth text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS push_person_idx ON push_subscriptions(person);

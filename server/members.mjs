@@ -96,6 +96,7 @@ export async function manageMember(db,user,data,origin) {
     } else if(data.action==='setTemporaryPassword'){
       check(profile.email && profile.roles.length,'Add a login email and role first.',400);
       const hash=await passwordHash(data.password);
+      await db.all('DELETE FROM push_subscriptions WHERE person=$1',[profile.id]);
       await db.all('DELETE FROM sessions WHERE person=$1',[profile.id]);
       await db.all("UPDATE people SET password_hash=$1,invite_hash=null,invite_until=null,status='Active',must_change_password=true WHERE id=$2",[hash,profile.id]);
       message='Temporary password set · previous sessions ended';
@@ -132,6 +133,7 @@ export async function manageMember(db,user,data,origin) {
   return {link,recipient,message,reset,id:profile.id};
 }
 async function revokeAccess(db,id,status) {
+  await db.all('DELETE FROM push_subscriptions WHERE person=$1',[id]);
   await db.all('DELETE FROM sessions WHERE person=$1',[id]);
   await db.all('UPDATE people SET password_hash=null,invite_hash=null,invite_until=null,must_change_password=false,status=$2 WHERE id=$1',[id,status]);
 }
@@ -156,6 +158,7 @@ export async function changeOwnPassword(db,user,data,key){
   check(data.current!==data.password,'Choose a different password.',400);
   const hash=await passwordHash(data.password);
   await db.all('UPDATE people SET password_hash=$1,must_change_password=false WHERE id=$2',[hash,user.id]);
+  await db.all('DELETE FROM push_subscriptions WHERE person=$1 AND session_token<>$2',[user.id,digest(key)]);
   await db.all('DELETE FROM sessions WHERE person=$1 AND token<>$2',[user.id,digest(key)]);
   return {message:'Password changed'};
 }

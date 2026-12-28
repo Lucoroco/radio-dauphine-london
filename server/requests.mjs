@@ -1,3 +1,4 @@
+import {queuePush,pushCopy} from './push.mjs';
 import {DateTime} from 'luxon';
 import {check} from './db.mjs';
 import {can,string,emailAddress} from './members.mjs';
@@ -130,8 +131,9 @@ function decide(user,old,data){
   } else check(false,'Unsupported decision.',400);
   return row;
 }
-export async function notify(db,person,request,message,confirmationRevision=null,email=true) {
+export async function notify(db,person,request,message,confirmationRevision=null,email=true,push=null,revision=null) {
   await db.all('INSERT INTO notifications(person,request,message) VALUES($1,$2,$3)',[person,request,message]);
+  if(push)await queuePush(db,person,request,revision,push);
   if(email && (confirmationRevision || (process.env.RESEND_API_KEY && process.env.MAIL_FROM)))
     await db.all("INSERT INTO jobs(kind,person,request,revision,payload) VALUES('mail',$1,$2,$3,$4)",[person,request,confirmationRevision,{message,...(confirmationRevision?{subject:'RDL · '+message.split(' #')[0]+' confirmed',confirmation:true}:{})}]);
 }
@@ -141,7 +143,7 @@ async function release(db,old) {
     AND NOT EXISTS(SELECT 1 FROM requests r WHERE r.kind IN ('Studio','Block')
       AND r.status IN ('Confirmed','Pending','Blocked') AND r.starts<=w.starts AND r.ends>w.starts)
     RETURNING person,starts`,[old.starts,old.ends]);
-  for(const w of waiting) await notify(db,w.person,null,'Studio slot released · '+DateTime.fromJSDate(w.starts,{zone}).toFormat('dd LLL HH:mm'));
+  for(const w of waiting) await notify(db,w.person,null,'Studio slot released · '+DateTime.fromJSDate(w.starts,{zone}).toFormat('dd LLL HH:mm'),null,true,pushCopy('Waitlist'));
 }
 export async function schedule(db,user,data) {
   const old=data.id && await db.one('SELECT * FROM requests WHERE id=$1',[data.id]);
@@ -176,15 +178,17 @@ export async function schedule(db,user,data) {
     // Reviewers still receive the request; approval/decline emails are unchanged.
     const submission=data.action==='request' && row.status==='Pending' && ['Studio','Appointment','Street Interview'].includes(row.kind);
     for(const id of new Set([president.id,row.owner,row.host].filter(Boolean)))
-      await notify(db,id,saved.id,notice,confirmed?saved.revision:null,!(submission&&id===row.owner));
+      await notify(db,id,saved.id,notice,confirmed?saved.revision:null,!(submission&&id===row.owner),submission&&id===row.owner?null:pushCopy(row.kind,row.status),saved.revision);
   }
   if(row.kind==='Studio'){
-    await db.all("DELETE FROM jobs WHERE kind='reminder' AND request=$1",[saved.id]);
+    await db.all("DELETE FROM jobs WHERE request=$1 AND (kind='reminder' OR (kind='push' AND payload->>'reminder'='true'))",[saved.id]);
     await db.all("DELETE FROM notifications WHERE request=$1 AND created_at>now()",[saved.id]);
     if(row.status==='Confirmed' && row.starts>Date.now()+86400000)
       await db.all(`INSERT INTO notifications(person,request,message,created_at)
         VALUES($1,$2,$3,$4::timestamptz-interval '24 hours')`,
         [row.owner,saved.id,'Recording in 24 hours · '+DateTime.fromJSDate(row.starts,{zone}).toFormat('dd LLL yyyy HH:mm'),row.starts]);
+    if(row.status==='Confirmed' && row.starts>Date.now()+86400000)
+      await queuePush(db,row.owner,saved.id,saved.revision,{...pushCopy('Studio','Confirmed',true),reminder:true},new Date(+row.starts-86400000));
     if(process.env.MAIL_FROM && process.env.RESEND_API_KEY && row.status==='Confirmed' && row.starts>Date.now()+86400000)
       await db.all(`INSERT INTO jobs(kind,request,revision,person,due) VALUES('reminder',$1,$2,$3,$4::timestamptz-interval '24 hours')`,
         [saved.id,saved.revision,row.owner,row.starts]);

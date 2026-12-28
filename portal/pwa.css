@@ -1,4 +1,4 @@
-/* Lightweight mobile-only install and first permission cards. */
+/* Lightweight install and first permission cards. */
 .rdl-pwa-card{position:fixed;inset:auto 12px max(86px,calc(env(safe-area-inset-bottom) + 76px)) 12px;max-width:400px;margin:0 auto;padding:16px;border:1px solid #dfe5f1;border-radius:20px;background:#fff;color:#111d40;box-shadow:0 12px 36px #11204b26;z-index:1200;font:inherit;animation:rdl-pwa-in .32s ease-out both}
 .rdl-pwa-card .rdl-pwa-head{display:flex;align-items:center;gap:12px}
 .rdl-pwa-card .rdl-pwa-head img{width:44px;height:44px;border-radius:11px;object-fit:cover}
@@ -10,7 +10,7 @@
 .rdl-pwa-card button:focus-visible{outline:2px solid #173ad1;outline-offset:3px}
 body.nav-open .rdl-pwa-card,body:has(dialog[open]) .rdl-pwa-card{visibility:hidden}
 @keyframes rdl-pwa-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-@media(min-width:861px){.rdl-pwa-card{display:none!important}}
+@media(min-width:861px){.rdl-pwa-card:not(.rdl-push-card){display:none!important}.rdl-push-card{inset:auto 24px 75px auto;width:360px;margin:0}}
 @media(prefers-reduced-motion:reduce){.rdl-pwa-card{animation:none}}
 
 .rdl-pwa-card [hidden]{display:none!important}

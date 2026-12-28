@@ -34,7 +34,7 @@ export function profile(D,p){
  (p.president?'':(eligible(p)?button('invite:'+p.id,p.status==='Active'?'Send reset link':p.status==='Invited'?'Renew invitation':'Create dashboard','primary','lock'):'')+
  (eligible(p)?button('setTemporaryPassword:'+p.id,'Set temporary password','','lock'):'')+
  (['Active','Invited'].includes(p.status)?button('disable:'+p.id,'Disable account','danger'):'')+
- (p.email&&D.integrations.mail?button('emailMember:'+p.id,'Send an email','','mail'):''));
+ (p.email&&D.integrations.mail?button('emailMember:'+p.id,'Send an email','','mail'):'')+button('deleteMember:'+p.id,'Delete member permanently','danger'));
  const history=D.activity.filter(a=>[a.person,a.actor].includes(p.id));
  const info=[p.email,p.roles.join(', '),p.teams.join(' / '),p.shows.join(' / '),p.permissions.map(k=>grants[k]).join(', ')].filter(Boolean).map(esc);
  modal(p.name,`<div class="row"><b>${esc(role(p))}</b>${status(p.status)}</div><p>${info.join('<br>')}</p><div class="actions">${actions}</div>
@@ -43,6 +43,9 @@ export function profile(D,p){
  <h3>Activity history</h3>${history.map(e=>`<p>${esc(e.message)}<small>${esc(e.actor_name)} · ${short(e.created_at)} · ${time(e.created_at)}</small></p>`).join('')||empty('No recent activity.')}`);
 }
 export function manage(action,p,mailConnected){
+ if(action==='deleteMember')return modal('Permanently delete member',form(action+':'+p.id,
+  `<h3>${esc(p.name)}</h3><p>This permanently removes the member’s profile, login, messages (including from other members’ inboxes), personal requests, associated activity and equipment records, notifications and access. Historical equipment checkout records involving this member are also removed. It cannot be undone. Other members’ requests remain. Cancel unfinished requests, return equipment and resolve open reports first.</p><p>Google Drive sharing and previously sent emails are not removed automatically.</p>`+field('confirmation','Type DELETE to confirm','','text','required pattern="DELETE" autocomplete="off"'),
+  '<button type="submit" class="btn danger">Delete member permanently</button>'));
  if(action==='emailMember')return modal('Email '+p.name,form(action+':'+p.id,`<p>To ${esc(p.email)}</p>`+field('subject','Subject')+area('text','Message','','required'),submit('Send email')));
  const inviting=action==='invite';
  modal(inviting?(p.status==='Active'?'Reset member password':'Create member dashboard'):'Disable account',form(action+':'+p.id,

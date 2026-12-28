@@ -7,7 +7,7 @@
   let deferred,card,timer,installing=false;
   const key='rdl-install-dismissed-v2';
   const recent=()=>{try{return Date.now()-Number(localStorage.getItem(key)||0)<7*86400000;}catch{return false;}};
-  const dismiss=()=>{try{localStorage.setItem(key,String(Date.now()));}catch{} card?.remove();card=null;};
+  const dismiss=()=>{try{localStorage.setItem(key,String(Date.now()));}catch{} card?.remove();card=null;window.dispatchEvent?.(new Event('rdl:install-card-closed'));};
   const syncButton=()=>{
     if(!card)return;
     const button=card.querySelector('.rdl-pwa-primary');
@@ -24,7 +24,7 @@
   const show=()=>{
     if(!mobile()||standalone()||recent()||card||document.querySelector('.rdl-pwa-card'))return;
     if(!ios&&!android&&!deferred)return;
-    card=document.createElement('aside');card.className='rdl-pwa-card';card.setAttribute('aria-label','Install RDL');
+    card=document.createElement('div');card.className='rdl-pwa-card';card.setAttribute('aria-label','Install RDL');
     card.innerHTML='<div class="rdl-pwa-head"><img src="/portal/icon-192.png" alt=""><strong>Install RDL</strong></div><p>Open your member dashboard and receive notifications directly on your phone.</p><div class="rdl-pwa-instructions" aria-live="polite"></div><button type="button" class="rdl-pwa-primary"></button><button type="button" class="rdl-pwa-secondary">Maybe later</button>';
     const current=card;
     current.querySelector('.rdl-pwa-secondary').onclick=dismiss;
@@ -53,7 +53,20 @@
     clearTimeout(timer);
     show();syncButton();
   });
-  window.addEventListener('appinstalled',()=>{dismiss();deferred=null;});
+  window.addEventListener('appinstalled',()=>{
+    dismiss();deferred=null;
+    // The portal itself handles its own prompt; after installation from the public
+    // site, present a direct route to the new member app for permission setup.
+    if(!document.querySelector('#app')&&!document.querySelector('.rdl-pwa-card')&&mobile()){
+      const notice=document.createElement('div');notice.className='rdl-pwa-card rdl-push-card';
+      notice.setAttribute('aria-label','Enable RDL notifications');
+      notice.innerHTML='<div class="rdl-pwa-head"><img src="/portal/icon-192.png" alt=""><strong>RDL is installed</strong></div><p>Open your member dashboard and allow notifications to receive new messages and announcements.</p><button type="button" class="rdl-pwa-primary">Open member dashboard</button><button type="button" class="rdl-pwa-secondary">Later</button>';
+      notice.querySelector('.rdl-pwa-primary').onclick=()=>location.assign('/dashboard');
+      notice.querySelector('.rdl-pwa-secondary').onclick=()=>notice.remove();
+      document.body.append(notice);
+    }
+  });
+  window.addEventListener('rdl:push-card-closed',()=>{if(!standalone())show();});
   if('serviceWorker' in navigator&&window.isSecureContext)
     navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(error=>console.warn('RDL service worker could not register',error?.name||'Error'));
   if(mobile()&&!standalone())timer=setTimeout(show,1800);

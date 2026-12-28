@@ -61,8 +61,51 @@ function list(values, choices) {
     return entry;
   }))];
 }
+// Permanently remove a member after unfinished operational commitments are cleared.
+// The caller holds the portal write transaction, so bookings and loans cannot race this operation.
+export async function deleteMember(db,user,data){
+  check(user.president);
+  check(Number.isSafeInteger(data.id)&&data.id>0&&data.id!==user.id,'The president account cannot be deleted.',403);
+  const p=await db.one('SELECT id,president FROM people WHERE id=$1 FOR UPDATE',[data.id]);
+  check(p,'Member not found.',404);
+  check(!p.president,'The president account cannot be deleted.',403);
+  check(data.confirmation==='DELETE','Type DELETE to confirm permanent deletion.',400);
+  const args=[p.id];
+  check(!await db.one(`SELECT id FROM requests WHERE (owner=$1 OR host=$1) AND
+    (status IN ('Pending','Proposed','Changes requested','Collected') OR
+      (status IN ('Confirmed','Blocked') AND ends>now())) LIMIT 1`,args),
+    'Cancel pending or upcoming requests and return borrowed equipment before deleting this account.',409);
+  check(!await db.one(`SELECT l.id FROM asset_loans l JOIN requests r ON r.id=l.request
+    WHERE (r.owner=$1 OR l.out_by=$1 OR l.in_by=$1) AND (l.in_at IS NULL OR r.status='Collected' OR (r.status='Confirmed' AND r.ends>now())) LIMIT 1`,args),
+    'Return outstanding QR-tagged equipment before deleting this account.',409);
+  check(!await db.one('SELECT id FROM asset_issues WHERE reporter=$1 AND resolved_at IS NULL LIMIT 1',args),
+    'Resolve this member’s open equipment reports first.',409);
+  check(!await db.one(`SELECT j.id FROM jobs j LEFT JOIN requests r ON r.id=j.request
+    WHERE (j.person=$1 OR r.owner=$1 OR r.host=$1)
+    AND ((j.kind='calendar' AND r.owner=$1) OR j.leased_until>now()) LIMIT 1`,args),
+    'Wait for pending calendar updates or in-progress notifications to finish, then retry.',409);
+  // Owned historical requests and their dependencies are deleted. Other members'
+  // requests remain; references to the deleted account are detached.
+  await db.all('DELETE FROM direct_messages WHERE sender=$1 OR recipient=$1',args);
+  await db.all('DELETE FROM push_subscriptions WHERE person=$1',args);
+  await db.all('DELETE FROM sessions WHERE person=$1',args);
+  await db.all('DELETE FROM waitlist WHERE person=$1',args);
+  await db.all('DELETE FROM jobs WHERE person=$1 OR request IN (SELECT id FROM requests WHERE owner=$1)',args);
+  await db.all('DELETE FROM notifications WHERE person=$1 OR request IN (SELECT id FROM requests WHERE owner=$1)',args);
+  await db.all('DELETE FROM activity WHERE actor=$1 OR person=$1 OR request IN (SELECT id FROM requests WHERE owner=$1)',args);
+  await db.all('DELETE FROM asset_loans WHERE out_by=$1 OR in_by=$1 OR request IN (SELECT id FROM requests WHERE owner=$1)',args);
+  await db.all('DELETE FROM asset_issues WHERE reporter=$1',args);
+  await db.all('UPDATE asset_issues SET resolved_by=NULL WHERE resolved_by=$1',args);
+  await db.all('DELETE FROM requests WHERE owner=$1',args);
+  await db.all('UPDATE requests SET host=NULL WHERE host=$1',args);
+  await db.all('UPDATE requests SET approver=NULL WHERE approver=$1',args);
+  await db.all('DELETE FROM people WHERE id=$1',args);
+  await db.all("INSERT INTO activity(actor,message) VALUES($1,'Member account permanently deleted')",[user.id]);
+  return {message:'Member account permanently deleted.'};
+}
 export async function manageMember(db,user,data,origin) {
   check(user.president);
+  if(data.action==='deleteMember')return deleteMember(db,user,data);
   let profile=data.id && await db.one('SELECT * FROM people WHERE id=$1',[data.id]);
   check(!data.id||profile,'Member not found.',404);
   let message,link,recipient,reset;

@@ -65,7 +65,7 @@ export async function change(db,user,data,origin,key,linkOrigin=origin) {
   if(action==='pushConfig')return pushConfig(db,origin);
   if(action==='subscribePush')return subscribePush(db,user,data,origin,key);
   if(action==='saveProfile')return updateOwnProfile(db,user,data);
-  if(['saveMember','invite','sendInvite','disable','emailMember','setTemporaryPassword'].includes(action)) return manageMember(db,user,data,linkOrigin);
+  if(['saveMember','invite','sendInvite','disable','emailMember','setTemporaryPassword','deleteMember'].includes(action)) return manageMember(db,user,data,linkOrigin);
   if(['request','decide'].includes(action)) return schedule(db,user,data);
   if(action==='read'){
     await db.all('UPDATE notifications SET seen=$1 WHERE person=$2 AND created_at<=now() AND ($3::int IS NULL OR id=$3)',

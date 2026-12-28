@@ -38,6 +38,7 @@ function login(issue='',sessionExpired=false){
  (activation?field('repeat','Confirm password','','password','required autocomplete="new-password"'):''),
  submit(activation?'Activate account':'Sign in'))}
  <small>Need access or a password reset? Contact the RDL president.</small></div></main>`;
+ if(!demo)configurePush(null,null,()=>!D).catch(()=>{});
 }
 const tile=(k,copy,t)=>`<a class="tile" href="${navPath(k)}"><span class="disc">${icon(k)}</span><div><h3>${t||routes[k]}</h3><small>${copy}</small></div>${icon('arrow')}</a>`;
 function dashboard(){
@@ -353,7 +354,7 @@ document.addEventListener('click',async e=>{
    else {busy=true;try{await save({action:'invite',id:p.id})}finally{busy=false}}
    return;
   }
-  if(['emailMember','disable'].includes(act))manage(act,byId(D.members,arg),D.integrations.mail);
+  if(['emailMember','disable','deleteMember'].includes(act))manage(act,byId(D.members,arg),D.integrations.mail);
   if(act==='copyEmail'){
    const input=$('[name=text]');input.select();
    try{await navigator.clipboard.writeText(input.value);$('#copied').textContent='Email copied. Paste it into Gmail.'}catch{$('#copied').textContent='Copy the selected message manually.'}
@@ -433,3 +434,15 @@ window.addEventListener('focus',backgroundRefresh);
 window.addEventListener('offline',()=>syncState(true));
 window.addEventListener('online',backgroundRefresh);
 document.addEventListener('visibilitychange',backgroundRefresh);
+function refreshPushPrompt(){
+ if(demo||document.hidden)return;
+ const user=D?.user;
+ if(user?.must_change_password)return;
+ if(user)configurePush(api,user,()=>D?.user.id===user.id&&!D.user.must_change_password).catch(()=>{});
+ else if($('.auth'))configurePush(null,null,()=>!D).catch(()=>{});
+}
+window.addEventListener('rdl:install-card-closed',refreshPushPrompt);
+window.addEventListener('appinstalled',refreshPushPrompt);
+window.addEventListener('focus',refreshPushPrompt);
+document.addEventListener('visibilitychange',refreshPushPrompt);
+matchMedia('(display-mode: standalone)').addEventListener?.('change',refreshPushPrompt);

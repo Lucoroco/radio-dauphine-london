@@ -50,7 +50,7 @@ export async function overview(db,user) {
   return {user,...data,integrations,resources};
 }
 
-export async function change(db,user,data,origin,key) {
+export async function change(db,user,data,origin,key,linkOrigin=origin) {
   const action=data.action;
   check(data.actor===undefined || data.actor===user.id,'Your signed-in account changed. Refresh and try again.',409);
   if(action==='retryDelivery'){check(user.president);return {message:'Delivery retry requested. Check the connection status.'};}
@@ -65,7 +65,7 @@ export async function change(db,user,data,origin,key) {
   if(action==='pushConfig')return pushConfig(db,origin);
   if(action==='subscribePush')return subscribePush(db,user,data,origin,key);
   if(action==='saveProfile')return updateOwnProfile(db,user,data);
-  if(['saveMember','invite','sendInvite','disable','emailMember','setTemporaryPassword'].includes(action)) return manageMember(db,user,data,origin);
+  if(['saveMember','invite','sendInvite','disable','emailMember','setTemporaryPassword'].includes(action)) return manageMember(db,user,data,linkOrigin);
   if(['request','decide'].includes(action)) return schedule(db,user,data);
   if(action==='read'){
     await db.all('UPDATE notifications SET seen=$1 WHERE person=$2 AND created_at<=now() AND ($3::int IS NULL OR id=$3)',

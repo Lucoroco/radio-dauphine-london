@@ -1,8 +1,9 @@
 import {readFileSync} from 'node:fs';
 import pg from 'pg';
 import {digest,token} from '../server/db.mjs';
+import {canonicalPortalOrigin} from '../server/origin.mjs';
 
-const origin = new URL(process.env.PORTAL_ORIGIN);
+const origin = new URL(canonicalPortalOrigin());
 const email = process.env.PRESIDENT_EMAIL?.trim().toLowerCase();
 if (!process.env.DATABASE_URL || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
   throw Error('Set DATABASE_URL, PORTAL_ORIGIN and PRESIDENT_EMAIL.');

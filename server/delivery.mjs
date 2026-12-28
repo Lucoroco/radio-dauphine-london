@@ -1,3 +1,4 @@
+import {canonicalPortalOrigin} from './origin.mjs';
 import {sendPush} from './push.mjs';
 import {transaction,digest} from './db.mjs';
 
@@ -43,6 +44,11 @@ export function brandedEmail(text){
     '<tr><td style="padding:18px 28px;background:#f4f7fc;font-size:12px;color:#586884">Radio Dauphine London | Members Portal</td></tr>'+
     '</table></td></tr></table></body></html>';
 }
+export function dashboardLink(env=process.env){
+  const origin=canonicalPortalOrigin(env);
+  if(!origin)throw Error('Missing canonical portal origin');
+  return origin+'/dashboard';
+}
 async function sendEmail(job){
   const person=await transaction(async ({one})=>{
     if(job.payload.confirmation && !await one("SELECT id FROM requests WHERE id=$1 AND revision=$2 AND status='Confirmed' AND ends>now()",[job.request,job.revision]))return null;
@@ -52,7 +58,7 @@ async function sendEmail(job){
   const direct=job.kind==='direct';
   if(direct ? person.email!==job.payload.recipient : person.status!=='Active') return;
   const to=person.email;
-  const text=job.payload.text||job.payload.message+'\n\n'+(process.env.PORTAL_ORIGIN||'https://'+process.env.VERCEL_BRANCH_URL)+'/dashboard';
+  const text=job.payload.text||job.payload.message+'\n\n'+dashboardLink();
   const response=await fetch('https://api.resend.com/emails',{
     method:'POST',signal:AbortSignal.timeout(6000),
     headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json',

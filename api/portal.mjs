@@ -3,6 +3,7 @@ import {waitUntil} from '@vercel/functions';
 import {check,PortalError,transaction} from '../server/db.mjs';
 import {session,signIn} from '../server/members.mjs';
 import {overview,change} from '../server/portal.mjs';
+import {canonicalPortalOrigin,requestPortalOrigin} from '../server/origin.mjs';
 
 
 
@@ -24,9 +25,7 @@ export default async function handle(req,res){
     res.end(JSON.stringify(body));
   }
   try {
-    const preview = process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='portal-preview';
-    const hosts=[process.env.VERCEL_BRANCH_URL,process.env.VERCEL_URL,'rdl-dauphine.co.uk','www.rdl-dauphine.co.uk'].filter(Boolean);
-    const origin=preview && hosts.includes(req.headers.host) ? 'https://'+req.headers.host : process.env.PORTAL_ORIGIN;
+    const origin=requestPortalOrigin(req.headers.host);
     check(origin && process.env.DATABASE_URL,'Member access is awaiting database setup.',503);
     const url=new URL(req.url,origin);
     const key=(req.headers.cookie||'').split(/;\s*/).find(pair=>pair.startsWith(cookie+'='))?.slice(cookie.length+1);
@@ -57,7 +56,7 @@ export default async function handle(req,res){
       setLogin(res,await signIn(data,ip));
       return json({ok:true});
     }
-    const result=await transaction(async db=>change(db,await session(db,key),data,origin,key),!readOperations.includes(data.action));
+    const result=await transaction(async db=>change(db,await session(db,key),data,origin,key,canonicalPortalOrigin()),!readOperations.includes(data.action));
     if(data.action==='signout') setLogin(res,'');
     if(data.action==='sendInvite'){
       const {sendInvitation}=await import('../server/delivery.mjs');

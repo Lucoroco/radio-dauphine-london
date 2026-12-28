@@ -1,7 +1,7 @@
 /* RDL Web Push — the authenticated app and API always stay network-only. */
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
-const safeRoutes=new Set(['/dashboard','/requests','/appointments','/equipment','/bookings','/notifications','/announcements']);
+const safeRoutes=new Set(['/dashboard','/dashboard?chat=1','/requests','/appointments','/equipment','/bookings','/notifications','/announcements']);
 self.addEventListener('push',event=>{
   let payload={};
   try{payload=event.data?.json()||{};}catch{}

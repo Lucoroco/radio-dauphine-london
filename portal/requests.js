@@ -1,3 +1,4 @@
+import {scanButton} from './operations.js';
 import {$,esc,icon,button,solo,area,field,check,select,submit,form,modal,status,empty,title,day,time,today,short,hh,mins,shift,when,london} from './ui.js';
 
 export const can=(user,p)=>user.president||user.permissions.includes(p);
@@ -41,7 +42,7 @@ export function detail(D,r){
   actions+=action('Declined','Decline','danger');
  }
  if(r.kind==='Equipment'&&admin){
-  if(r.status==='Confirmed')actions+=action('Collected','Mark collected','primary');
+  if(r.status==='Confirmed')actions+=D.equipment.find(e=>e.id===r.item)?.tagged?scanButton():action('Collected','Mark collected','primary');
   if(r.status==='Collected')actions+=action('Returned','Mark returned','primary');
  }
  if(pending||['Blocked','Confirmed'].includes(r.status)){
@@ -61,10 +62,10 @@ export function propose(r){
  modal('Propose a new time',form('decide:'+r.id,`<div class="grid">${field('date','Date',day(r.starts),'date')+field('start','London time',time(r.starts),'time')}</div>`+area('response','Message'),submit('Send proposal','Proposed')));
 }
 export function inventory(D){
- return title('Equipment', (D.user.president?button('item','Add equipment','','plus'):'')+ (canRequest(D.user,'Equipment')?button('new:Equipment','Request equipment','primary','plus'):''))+`<section><h2>Inventory</h2>`+
+ return title('Equipment', (!D.demo?scanButton()+(can(D.user,'equipment')?button('assetIssues','Equipment issues'):''):'')+ (D.user.president?button('item','Add equipment','','plus'):'')+ (canRequest(D.user,'Equipment')?button('new:Equipment','Request equipment','primary','plus'):''))+`<section><h2>Inventory</h2>`+
  (D.equipment.map(e=>{
  const out=D.loans.filter(l=>l.item===e.id&&(l.status==='Collected'||Date.parse(l.starts)<=Date.now())).reduce((s,l)=>s+l.quantity,0);
- return `<div class="entry"><span class="disc">${icon('equipment')}</span><span class="stretch"><b>${esc(e.name)}</b><small>${e.active?Math.max(0,e.quantity-out)+' of '+e.quantity+' available now':'Inactive'}</small><small>${D.loans.filter(l=>l.item===e.id&&l.status==='Collected'&&Date.parse(l.ends)<Date.now()).length?'Return overdue':''}</small></span>${D.user.president?button('item:'+e.id,'Edit'):''}</div>`;
+ return `<div class="entry"><span class="disc">${icon('equipment')}</span><span class="stretch"><b>${esc(e.name)}</b><small>${e.active?Math.max(0,e.quantity-out-(e.issue_units||0))+' of '+e.quantity+' available now':'Inactive'}</small>${e.issue_units?'<small>'+e.issue_units+' unit(s) blocked by a reported problem</small>':''}<small>${D.loans.filter(l=>l.item===e.id&&l.status==='Collected'&&Date.parse(l.ends)<Date.now()).length?'Return overdue':''}</small></span><div class="actions">${!D.demo&&e.active&&e.quantity&&can(D.user,'equipment')?button('assetLabels:'+e.id,'QR labels'):''}${D.user.president?button('item:'+e.id,'Edit'):''}</div></div>`;
  }).join('')||empty('No equipment listed yet.'))+'</section><section><h2>Loans</h2>'+rows(D.requests.filter(r=>r.kind==='Equipment').reverse())+'</section>';
 }
 export function item(e={}){

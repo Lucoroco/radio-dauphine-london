@@ -1,3 +1,4 @@
+import {mountChat,removeChat,scanner,stopScanner,showLabels,showIssues,scanButton} from './operations.js';
 import {configurePush,clearPushPrompt,logoutPush} from './push-client.js';
 import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,requestReceipt,short,time,today,shift,hh,london} from './ui.js';
 import {rows,open,review,can,canRequest,findSlot,bookingAdvance,calendar,inventory,item,requestForm,participant,updateFields,list,filterRequests,detail,propose} from './requests.js';
@@ -24,7 +25,7 @@ const routes={dashboard:'Overview',bookings:'Studio bookings',equipment:'Equipme
 const link=(k,name=routes[k])=>`<a href="${navPath(k)}" ${k===page?'aria-current="page"':''}>${icon(k)}${name}</a>`;
 const wave=()=>`<svg class="wave" aria-hidden="true" viewBox="0 0 360 180" fill="none">${[31,53,75,97,119,141,163].map(r=>`<circle cx="211" cy="90" r="${r}" stroke="currentColor" stroke-width="1.5"/>`).join('')}<circle cx="211" cy="90" r="52" fill="#ffffff"/><g stroke="#183ddd" stroke-linecap="round" stroke-width="6">${[15,32,55,26,40,18,8].map((h,i)=>`<path d="M${178+i*11} ${90-h/2}v${h}"/>`).join('')}</g></svg>`;
 function login(issue='',sessionExpired=false){
- clearPushPrompt();
+ clearPushPrompt();removeChat();stopScanner();
  ++serial;lastRefresh=0;scrollPositions.clear();D=null;dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
  const activation=!!key;
  root.innerHTML=head('<a class="exit" href="/">Back to RDL '+icon('arrow')+'</a>')+`<main class="auth">
@@ -47,7 +48,7 @@ function dashboard(){
  const stats=[['requests',p?actionItems.length:pending.length,p?'Awaiting your review':'Pending requests'],['bookings',future.filter(r=>r.kind==='Studio').length,'Upcoming recordings'],['appointments',future.filter(r=>r.kind==='Appointment').length,'Appointments']];
  if(p)stats.unshift(['admin',D.members.length,'Registered members']);
  const note=D.settings.announcement;
- const shortcuts=(canRequest(u,'Studio')?button('new:Studio','Request studio','primary','mic'):'')+
+ const shortcuts=(!demo?scanButton():'')+(canRequest(u,'Studio')?button('new:Studio','Request studio','primary','mic'):'')+
  button('new:Appointment','Request appointment','','appointments')+
  (p?button('announce','Publish announcement','','mail')+button('new:Block','Block studio','','lock')+button('item','Add equipment','','plus'):button('new:Street Interview','Request street interviews','','mic'));
  return `<div class="kicker"><i></i>${p?'President dashboard':'Member dashboard'}</div>
@@ -67,6 +68,7 @@ function render(navigation=false,keepMain=false){
  const u=D.user;
  if(!demo&&!u.must_change_password)configurePush(api,u,()=>D?.user.id===u.id&&!D.user.must_change_password).catch(()=>{});
  if(u.must_change_password){
+   removeChat();stopScanner();
    root.innerHTML=head()+`<main class="auth"><div class="credentials"><h2>Choose your new password</h2><p>Your temporary password must be changed before accessing your dashboard.</p>${passwordForm(false)}${button('logout','Sign out')}</div></main>`;
    return;
  }
@@ -100,6 +102,7 @@ function render(navigation=false,keepMain=false){
      else a.removeAttribute('aria-current');
    });
  }
+ if(!demo){const openChat=query.has('chat');mountChat(api,u,D.unread_messages,openChat);if(openChat)query.delete('chat');}
  const main=workspace.querySelector('main');
  if(!keepMain){
    const content=views[page]();
@@ -359,6 +362,9 @@ document.addEventListener('click',async e=>{
    const input=$('[name=invite]');input.select();
    try{await navigator.clipboard.writeText(input.value);$('#copied').textContent='Copied.'}catch{$('#copied').textContent='Copy the selected link manually.'}
   }
+  if(act==='scanEquipment')return scanner(api,refresh);
+  if(act==='assetLabels')return showLabels(Number(arg),api);
+  if(act==='assetIssues')return showIssues(api,refresh);
   if(act==='item')item(byId(D.equipment,arg));
   if(act==='detail')detail(D,byId(D.requests,arg));
   if(act==='propose')propose(byId(D.requests,arg));

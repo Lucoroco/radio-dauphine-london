@@ -155,6 +155,8 @@ export async function schedule(db,user,data) {
   if(data.action==='decide'){
     check(old);
     row=decide(user,old,data);
+    if(old.kind==='Equipment'&&row.status==='Collected')check(!await db.one('SELECT code FROM equipment_assets WHERE item=$1 AND unit<=(SELECT quantity FROM equipment WHERE id=$1) LIMIT 1',[old.item]),'Use Scan equipment for QR-tagged stock.',409);
+    if(old.kind==='Equipment'&&row.status==='Returned')check(!await db.one('SELECT id FROM asset_loans WHERE request=$1 AND in_at IS NULL LIMIT 1',[old.id]),'Scan all borrowed units to return them.',409);
   } else {
     if(old) check((manager(user,old.kind)||old.owner===user.id) &&
       ['Pending','Changes requested','Confirmed','Proposed','Blocked'].includes(old.status));

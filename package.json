@@ -2,9 +2,11 @@
   "dependencies": {
     "@vercel/functions": "4.0.8",
     "google-auth-library": "^11.4.1",
+    "jsqr": "1.4.0",
     "luxon": "^3.7.2",
     "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
+    "qrcode": "1.5.4",
     "web-push": "3.6.7"
   },
   "scripts": {

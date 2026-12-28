@@ -10,3 +10,5 @@ for(const name of readdirSync('.')){
 if(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!=='portal-preview'){
   for(const name of ['preview.html','demo-data.js'])rmSync('dist/portal/'+name,{force:true});
 }
+
+cpSync('node_modules/jsqr/dist/jsQR.js','dist/portal/qr-decoder.js');

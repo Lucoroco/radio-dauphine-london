@@ -24,6 +24,6 @@ http.createServer(async(req,res)=>{
     if(!/^\/(?:(?:assets|portal)\/)?[\w-]+(?:\.[\w-]+)+$/.test(path)||!types[extname(path)])throw Error();
     if(path.startsWith('/portal/'))for(const {key,value} of config.headers.at(-2).headers)res.setHeader(key,value);
     res.setHeader('content-type',types[extname(path)]+'; charset=utf-8');
-    res.end(await readFile('.'+path));
+    res.end(await readFile(path==='/portal/qr-decoder.js'?'node_modules/jsqr/dist/jsQR.js':'.'+path));
   }catch{res.statusCode=404;res.end('Not found');}
 }).listen(port,'127.0.0.1',()=>console.log(process.env.PORTAL_ORIGIN));

@@ -1,3 +1,4 @@
+import {operate,operations} from './operations.mjs';
 import {pushConfig,subscribePush,pushCopy} from './push.mjs';
 import {check,digest} from './db.mjs';
 import {publicFields,manageMember,string,can,updateOwnProfile,changeOwnPassword} from './members.mjs';
@@ -21,7 +22,12 @@ export async function overview(db,user) {
     ${aggregate(`SELECT starts,ends,status FROM requests WHERE kind IN ('Studio','Block')
       AND status IN ('Pending','Blocked','Confirmed') AND ends>now()-interval '31 days' ORDER BY starts,id`)} AS slots,
     ${aggregate('SELECT starts FROM waitlist WHERE person=$1 AND starts>now() ORDER BY starts')} AS waiting,
-    ${aggregate('SELECT * FROM equipment WHERE active OR $2 ORDER BY name')} AS equipment,
+    ${aggregate(`SELECT e.*,
+      EXISTS(SELECT 1 FROM equipment_assets a WHERE a.item=e.id AND a.unit<=e.quantity) AS tagged,
+      (SELECT count(DISTINCT a.code)::int FROM equipment_assets a JOIN asset_issues i ON i.code=a.code AND i.resolved_at IS NULL
+        WHERE a.item=e.id AND a.unit<=e.quantity AND NOT EXISTS(SELECT 1 FROM asset_loans l WHERE l.code=a.code AND l.in_at IS NULL)) AS issue_units
+      FROM equipment e WHERE e.active OR $2 ORDER BY e.name`)} AS equipment,
+    (SELECT count(*)::int FROM direct_messages WHERE recipient=$1 AND read_at IS NULL) AS unread_messages,
     ${aggregate(`SELECT item,quantity,starts,ends,status FROM requests WHERE kind='Equipment'
       AND status IN ('Pending','Confirmed','Collected') AND (ends>now() OR status='Collected') ORDER BY id`)} AS loans,
     ${aggregate('SELECT * FROM notifications WHERE person=$1 AND created_at<=now() ORDER BY created_at DESC,id DESC LIMIT 200')} AS notifications,
@@ -55,6 +61,7 @@ export async function change(db,user,data,origin,key) {
   }
   if(action==='changePassword')return changeOwnPassword(db,user,data,key);
   check(!user.must_change_password,'Change your temporary password first.',403);
+  if(operations.includes(action))return operate(db,user,data);
   if(action==='pushConfig')return pushConfig(db,origin);
   if(action==='subscribePush')return subscribePush(db,user,data,origin,key);
   if(action==='saveProfile')return updateOwnProfile(db,user,data);
@@ -86,6 +93,7 @@ export async function change(db,user,data,origin,key) {
     if(data.id){
       const inUse=await peak(db,data.id,new Date(),'infinity');
       const {out}=await db.one("SELECT coalesce(sum(quantity),0)::int AS out FROM requests WHERE item=$1 AND status='Collected'",[data.id]);
+      check(!await db.one('SELECT 1 FROM asset_loans l JOIN equipment_assets a ON a.code=l.code WHERE a.item=$1 AND l.in_at IS NULL AND (a.unit>$2 OR NOT $3::boolean) LIMIT 1',[data.id,quantity,!!data.active]),'Return the affected QR-tagged units before reducing stock.',409);
       check(Math.max(inUse,out)<=(data.active?quantity:0),'Resolve outstanding loans before reducing stock.',409);
       await db.all('UPDATE equipment SET name=$1,quantity=$2,active=$3 WHERE id=$4',[name,quantity,!!data.active,data.id]);
     } else await db.all('INSERT INTO equipment(name,quantity) VALUES($1,$2)',[name,quantity]);

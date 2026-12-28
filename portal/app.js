@@ -1,3 +1,4 @@
+import {liveBanner,reportForm,compressReport,analyticsScope,resetStudioAnalytics,historySection,toggleFilter,clearFilter,loadHistory} from './studio.js';
 import {mountChat,removeChat,scanner,stopScanner,showLabels,showIssues,scanButton} from './operations.js';
 import {configurePush,activatePush,clearPushPrompt,logoutPush} from './push-client.js';
 import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,requestReceipt,short,time,today,shift,hh,london} from './ui.js';
@@ -49,7 +50,8 @@ function dashboard(){
  const future=upcoming(rs.filter(r=>r.kind!=='Block')),pending=rs.filter(r=>r.kind!=='Block'&&open(r));
  const actionItems=p?pending.filter(r=>pendingReview(u,r)):pending.filter(r=>r.owner===u.id||r.host===u.id);
  const ownNext=future.find(r=>r.owner===u.id||r.host===u.id);
- const stats=[['requests',p?actionItems.length:pending.length,p?'Awaiting your review':'Pending requests'],['bookings',future.filter(r=>r.kind==='Studio').length,'Upcoming recordings'],['appointments',future.filter(r=>r.kind==='Appointment').length,'Appointments']];
+ const excluded=new Set((D.excluded_members||[]).map(x=>x.id)),included=r=>!excluded.has(r.owner)&&!excluded.has(r.host);
+ const stats=[['requests',p?actionItems.filter(included).length:pending.length,p?'Awaiting your review':'Pending requests'],['bookings',future.filter(r=>r.kind==='Studio'&&included(r)).length,'Upcoming recordings'],['appointments',future.filter(r=>r.kind==='Appointment'&&included(r)).length,'Appointments']];
  if(p)stats.unshift(['admin',D.members.length,'Registered members']);
  const note=D.settings.announcement;
  const shortcuts=(!demo?scanButton()+button('openMessages','Messages','','mail'):'')+
@@ -76,7 +78,7 @@ function render(navigation=false,keepMain=false){
    return;
  }
  const views={dashboard,bookings:()=>calendar(D,date,daily),equipment:()=>inventory(D),appointments:()=>list(D,'Appointment'),requests:()=>list(D),notifications:()=>notifications(D),resources:()=>resources(D),groups:()=>groupsView(D),announcements:()=>announcementsView(D)};
- if(u.president)Object.assign(views,{admin:()=>directory(D),settings:()=>settings(D),analytics:()=>analytics(D)});
+ if(u.president)Object.assign(views,{admin:()=>directory(D),settings:()=>settings(D),analytics:()=>{resetStudioAnalytics(D);return analytics(analyticsScope(D))+(!demo?historySection(D):'');}});
  if(!Object.hasOwn(views,page)){
    page='dashboard';history.replaceState(null,'',navPath('dashboard'));
  }
@@ -111,6 +113,7 @@ function render(navigation=false,keepMain=false){
    const content=views[page]();
    if(main.innerHTML!==content||navigation)main.innerHTML=content;
  }
+ if(!demo){liveBanner(D);if(page==='analytics')loadHistory(D,api,navigation).catch(()=>{});}
  if(!demo)configurePush(api,u,()=>D?.user.id===u.id&&!D.user.must_change_password).catch(()=>{});
 
 
@@ -325,6 +328,7 @@ document.addEventListener('submit',async e=>{
  const label=e.submitter?.textContent;
  try{
   const data=payload(e.target,e.submitter);
+  if(data.action==='studioReport'){busy=true;e.submitter.disabled=true;data.photo=await compressReport(data.studioPhoto);delete data.studioPhoto;}
   if(data.status==='Cancelled'&&!confirm('Cancel this request and release its reservation?'))return;
   busy=true;e.submitter.disabled=true;
   if(data.action==='request'){e.submitter.textContent='Sending…';e.target.setAttribute('aria-busy','true');}
@@ -344,6 +348,15 @@ document.addEventListener('click',async e=>{
     else if(!expanded&&history.state?.portalMenu)history.back();
     const toggle=$('header [data-act=menu]');toggle.setAttribute('aria-expanded',expanded);toggle.innerHTML=icon(expanded?'close':'menu');return;
   }
+  if(act==='studioCheckin'||act==='studioCheckout'){
+    const r=D.live_sessions?.find(r=>r.id===Number(arg));if(!r)return;
+    if(act==='studioCheckout'&&r.owner===D.user.id&&!confirm('Check out and close the studio session for everyone? Any unused time will be released.'))return;
+    busy=true;target.disabled=true;try{await save({action:act,id:r.id});}finally{busy=false;target.disabled=false;}return;
+  }
+  if(act==='studioReport')return reportForm(Number(arg));
+  if(act==='studioClearFilter'){clearFilter();render();return;}
+  if(act==='studioRefresh')return loadHistory(D,api,true);
+  if(act==='studioPhoto'){const result=await api({action:'studioPhoto',id:Number(arg)});modal('Incident photo','<img class="incident-photo" alt="Reported studio issue" src="'+esc(result.photo)+'">');return;}
   if(act==='me')return accountModal(D.user);
   if(act==='editOwnProfile')return profileWizard(D.user,false);
   if(act==='changeOwnPassword')return modal('Change password',passwordForm(false));
@@ -422,6 +435,7 @@ document.addEventListener('input',e=>{
  if($('#requests'))filterRequests(D,page==='appointments'?'Appointment':null);
 });
 document.addEventListener('change',async e=>{
+ if(e.target.name==='studioMemberFilter'&&!busy){toggleFilter(e.target.value,e.target.checked);render();return;}
  if(e.target.name==='profilePhoto'&&!busy){
    const controls=[...dialog.querySelectorAll('button')];busy=true;controls.forEach(b=>b.disabled=true);
    try{await photoChange(e.target)}catch(err){error(err)}finally{busy=false;controls.forEach(b=>b.disabled=false);}

@@ -375,3 +375,27 @@ nav.mobile-nav{display:none}
  body:has(.studio-calendar) .mobile-nav button[data-act=openMessages]{display:flex}
  body:has(.studio-calendar) .mobile-nav :is(button,a){font-size:.61rem;padding-inline:0}
 }
+
+/* Live session controls and private studio audit history. */
+#studio-live:empty{display:none}
+.live-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;margin:0 0 18px;border:1px solid #d33843;border-radius:16px;background:#fff0f1;color:#8f1725;box-shadow:0 5px 16px #a3202920}
+.live-banner.ending{background:#ffe5e7;border-color:#a7192b}
+.live-info{display:flex;align-items:center;gap:14px;min-width:0}
+.live-info>div{display:grid;gap:3px;min-width:0}
+.live-info strong{font-size:.94rem;letter-spacing:.025em}
+.live-info b{font-size:.94rem;color:#172446;overflow-wrap:anywhere}
+.live-info small{color:#8f1725}
+.live-wave{flex:none;position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:white}
+.live-wave img{width:37px;height:37px;object-fit:contain;position:relative;border-radius:50%;z-index:1}
+.live-wave:before,.live-wave:after{content:"";position:absolute;inset:0;border:1.5px solid #c82b3b;border-radius:50%;animation:studio-wave 2.5s ease-in-out infinite alternate}
+.live-wave:after{animation-delay:-1.25s}
+@keyframes studio-wave{0%{transform:scale(.94);opacity:.75}100%{transform:scale(1.38);opacity:.12}}
+.live-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.live-actions .btn{color:#8f1725;border-color:#e4a4aa;background:#fff;white-space:nowrap;min-height:40px}
+.studio-history{margin-top:24px}.studio-filters{border:1px solid #d9deeb;border-radius:12px;padding:12px;margin:12px 0}
+.studio-filters summary{font-weight:600;cursor:pointer}.studio-members{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px;max-height:250px;overflow:auto;margin:12px 0}
+.studio-record{border:1px solid #dce1ed;border-radius:12px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.studio-record h3,.studio-record h4{margin:8px 0}.studio-record dl{display:grid;grid-template-columns:minmax(100px,auto) 1fr;gap:8px 16px;font-size:.88rem}.studio-record dt{font-weight:600}.studio-record dd{margin:0}
+.attendance-row,.incident{display:grid;gap:5px;border-top:1px solid #e1e5ef;padding:10px 0}.incident .btn{justify-self:start}.incident-photo{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain}.incident p{margin:0;white-space:pre-wrap}
+@media(max-width:600px){.live-banner{align-items:stretch;flex-direction:column;padding:12px;margin-bottom:12px;gap:10px}.live-actions{justify-content:flex-start}.live-actions .btn{flex:1;padding:8px;min-width:74px}.studio-record{padding:12px}.studio-record dl{grid-template-columns:1fr;gap:5px}.studio-record dd{margin-bottom:5px}.studio-history>.row{flex-wrap:wrap}.studio-history>.row h2{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.live-wave:before,.live-wave:after{animation:none}}

@@ -1,3 +1,4 @@
+import {studioReads} from '../server/studio.mjs';
 import {readOperations} from '../server/operations.mjs';
 import {waitUntil} from '@vercel/functions';
 import {check,PortalError,transaction} from '../server/db.mjs';
@@ -36,15 +37,16 @@ export default async function handle(req,res){
         await deliver(null,false,true);
         return json({ok:true});
       }
-      const pdf=url.searchParams.get('confirmation');
+      const pdf=url.searchParams.get('confirmation'),studioPdf=url.searchParams.has('studioHistoryPdf');
       const result=await transaction(async db=>{
         const user=await session(db,key);
-        if(pdf)check(!user.must_change_password,'Change your temporary password first.',403);
+        if(pdf||studioPdf)check(!user.must_change_password,'Change your temporary password first.',403);
+        if(studioPdf)return (await import('../server/studio-pdf.mjs')).studioPdf(db,user,url.searchParams.getAll('member'));
         return pdf?(await import('../server/confirmation.mjs')).confirmation(db,user,Number(pdf)):overview(db,user);
       },false);
-      if(!pdf) return json(result);
+      if(!pdf&&!studioPdf) return json(result);
       res.setHeader('Content-Type','application/pdf');
-      res.setHeader('Content-Disposition','attachment; filename="RDL-Booking-'+Number(pdf)+'.pdf"');
+      res.setHeader('Content-Disposition',studioPdf?'attachment; filename="RDL-Studio-Analytics.pdf"':'attachment; filename="RDL-Booking-'+Number(pdf)+'.pdf"');
       return res.end(result);
     }
     check(req.method==='POST','Method not allowed.',405);
@@ -56,7 +58,7 @@ export default async function handle(req,res){
       setLogin(res,await signIn(data,ip));
       return json({ok:true});
     }
-    const result=await transaction(async db=>change(db,await session(db,key),data,origin,key,canonicalPortalOrigin()),!readOperations.includes(data.action));
+    const result=await transaction(async db=>change(db,await session(db,key),data,origin,key,canonicalPortalOrigin()),![...readOperations,...studioReads].includes(data.action));
     if(data.action==='signout') setLogin(res,'');
     if(data.action==='sendInvite'){
       const {sendInvitation}=await import('../server/delivery.mjs');
@@ -64,10 +66,10 @@ export default async function handle(req,res){
         'Email was not accepted by Resend. Check the RDL email connection and try again. Your draft is still available.',502);
       return json({message:'Invitation email accepted for delivery.'});
     }
-    if(['request','decide','emailMember','retryDelivery','announce','chatSend','assetReport'].includes(data.action)) {
+    if(['request','decide','emailMember','retryDelivery','announce','chatSend','assetReport','studioCheckout'].includes(data.action)) {
       if(process.env.VERCEL==='1'&&result.kind==='Studio'&&result.status==='Confirmed')
         waitUntil(import('../server/studio-reminders.mjs').then(m=>m.scheduleWakeups(result.id)).catch(err=>console.error('Studio timer unavailable',err.name,err.statusCode)));
-      const task=import('../server/delivery.mjs').then(({deliver})=>deliver(result.id&&['request','decide'].includes(data.action)?result.id:null,data.action==='retryDelivery')).catch(()=>console.warn('Pending delivery will be retried.'));
+      const task=import('../server/delivery.mjs').then(({deliver})=>deliver(result.id&&['request','decide','studioCheckout'].includes(data.action)?result.id:null,data.action==='retryDelivery')).catch(()=>console.warn('Pending delivery will be retried.'));
       // Delivery is durable and must not postpone the request completion animation.
       if(process.env.VERCEL==='1')waitUntil(task);else await task;
     }

@@ -138,7 +138,7 @@ export async function notify(db,person,request,message,confirmationRevision=null
   if(email && (confirmationRevision || (process.env.RESEND_API_KEY && process.env.MAIL_FROM)))
     await db.all("INSERT INTO jobs(kind,person,request,revision,payload) VALUES('mail',$1,$2,$3,$4)",[person,request,confirmationRevision,{message,...(confirmationRevision?{subject:'RDL · '+message.split(' #')[0]+' confirmed',confirmation:true}:{})}]);
 }
-async function release(db,old) {
+export async function release(db,old) {
   if(!old||!['Studio','Block'].includes(old.kind)) return;
   const waiting=await db.all(`DELETE FROM waitlist w WHERE w.starts >= $1 AND w.starts < $2 AND w.starts>now()
     AND NOT EXISTS(SELECT 1 FROM requests r WHERE r.kind IN ('Studio','Block')
@@ -152,6 +152,8 @@ export async function schedule(db,user,data) {
     check(old && (manager(user,old.kind)||user.id===old.owner||user.id===old.host));
     check(old.revision===Number(data.revision),'This request changed. Refresh and try again.',409);
   }
+  if(old?.kind==='Studio' && await db.one('SELECT request FROM studio_sessions WHERE request=$1',[old.id]))
+    check(false,'A studio session with attendance or reports cannot be rescheduled or cancelled.',409);
   let row;
   if(data.action==='decide'){
     check(old);

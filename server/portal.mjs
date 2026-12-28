@@ -1,3 +1,4 @@
+import {participantSQL,studioAction,studioActions} from './studio.mjs';
 import {operate,operations} from './operations.mjs';
 import {pushConfig,subscribePush,pushCopy} from './push.mjs';
 import {check,digest} from './db.mjs';
@@ -11,8 +12,14 @@ export async function overview(db,user) {
   // members' private requests or president-only directory/activity data.
   const aggregate=(sql)=>"COALESCE((SELECT json_agg(q) FROM ("+sql+") q),'[]'::json)";
   const snapshot=await db.one(`SELECT
-    ${user.president?aggregate('SELECT '+publicFields+' FROM people ORDER BY name'):"'[]'::json"} AS members,
-    ${aggregate("SELECT id,name,position FROM people WHERE status='Active' AND (president OR 'Executive Board'=ANY(roles)) ORDER BY president DESC,name")} AS board,
+    ${user.president?aggregate('SELECT '+publicFields+' FROM people WHERE NOT analytics_excluded ORDER BY name'):"'[]'::json"} AS members,
+    ${aggregate("SELECT id,name,position FROM people WHERE NOT analytics_excluded AND status='Active' AND (president OR 'Executive Board'=ANY(roles)) ORDER BY president DESC,name")} AS board,
+    ${user.president?aggregate('SELECT id FROM people WHERE analytics_excluded'):"'[]'::json"} AS excluded_members,
+    ${aggregate(`SELECT r.id,r.owner,r.starts,r.ends,r.details->>'title' AS title,s.closed_at,a.checked_in,a.checked_out
+      FROM requests r JOIN people p ON p.id=$1 LEFT JOIN studio_sessions s ON s.request=r.id
+      LEFT JOIN studio_attendance a ON a.request=r.id AND a.person=$1
+      WHERE r.kind='Studio' AND r.status='Confirmed' AND ((s.closed_at IS NULL AND r.ends>now() AND r.starts<now()+interval '1 day') OR (a.checked_in IS NOT NULL AND a.checked_out IS NULL AND COALESCE(s.closed_at,r.ends)>now()-interval '1 day'))
+      AND ${participantSQL()} ORDER BY r.starts`)} AS live_sessions,
     (SELECT row_to_json(s) FROM settings s WHERE id=1) AS settings,
     ${aggregate(`SELECT r.*,p.name AS requester,h.name AS host_name,e.name AS equipment,a.name AS approver_name
       FROM requests r JOIN people p ON p.id=r.owner LEFT JOIN people h ON h.id=r.host
@@ -32,7 +39,7 @@ export async function overview(db,user) {
       AND status IN ('Pending','Confirmed','Collected') AND (ends>now() OR status='Collected') ORDER BY id`)} AS loans,
     ${aggregate('SELECT * FROM notifications WHERE person=$1 AND created_at<=now() ORDER BY created_at DESC,id DESC LIMIT 200')} AS notifications,
     ${user.president?aggregate(`SELECT a.*,p.name AS actor_name FROM activity a
-      LEFT JOIN people p ON a.actor=p.id ORDER BY a.id DESC LIMIT 1000`):"'[]'::json"} AS activity,
+      LEFT JOIN people p ON a.actor=p.id WHERE NOT COALESCE(p.analytics_excluded,false) AND NOT EXISTS(SELECT 1 FROM people x WHERE x.id=a.person AND x.analytics_excluded) ORDER BY a.id DESC LIMIT 1000`):"'[]'::json"} AS activity,
     ${user.president?"(SELECT count(*)::int FROM jobs WHERE attempts>0)":"0"} AS retries,
     ${user.president?"(SELECT count(*)::int FROM jobs WHERE kind<>'reminder' AND due<=now())":"0"} AS pending
     `,[user.id,user.president,manager(user,'Studio'),manager(user,'Equipment')]);
@@ -61,6 +68,7 @@ export async function change(db,user,data,origin,key,linkOrigin=origin) {
   }
   if(action==='changePassword')return changeOwnPassword(db,user,data,key);
   check(!user.must_change_password,'Change your temporary password first.',403);
+  if(studioActions.includes(action))return studioAction(db,user,data);
   if(operations.includes(action))return operate(db,user,data);
   if(action==='pushConfig')return pushConfig(db,origin);
   if(action==='subscribePush')return subscribePush(db,user,data,origin,key);
@@ -124,7 +132,7 @@ export async function change(db,user,data,origin,key,linkOrigin=origin) {
       await db.all(`INSERT INTO jobs(kind,person,payload)
         SELECT 'push',p.id,$1 FROM people p WHERE p.status='Active' AND NOT p.must_change_password
         AND EXISTS(SELECT 1 FROM push_subscriptions s WHERE s.person=p.id)`,[copy]);
-      const counts=await db.one(`SELECT count(*)::int AS members,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM push_subscriptions s WHERE s.person=p.id))::int AS connected FROM people p WHERE p.status='Active' AND NOT p.must_change_password`);
+      const counts=await db.one(`SELECT count(*) FILTER(WHERE NOT analytics_excluded)::int AS members,count(*) FILTER(WHERE NOT analytics_excluded AND EXISTS(SELECT 1 FROM push_subscriptions s WHERE s.person=p.id))::int AS connected FROM people p WHERE p.status='Active' AND NOT p.must_change_password`);
       message=(mode==='flash'?'Flash announcement queued':'Announcement published')+' · '+counts.members+' members, '+counts.connected+' with registered push devices';
     }else message='Announcement removed';
   } else check(false,'Unknown action.',400);

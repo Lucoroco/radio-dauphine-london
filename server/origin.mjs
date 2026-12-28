@@ -1,6 +1,6 @@
 // Canonical public member links are independent of request authentication.
 // The browser's actual origin remains necessary for CSRF and Web Push keys.
-export const PREVIEW_PORTAL_ORIGIN='https://www.rdl-dauphine.co.uk';
+export const PREVIEW_PORTAL_ORIGIN='https://rdl-dauphine.co.uk';
 const previewBranch=env=>env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF==='portal-preview';
 
 export function canonicalPortalOrigin(env=process.env){

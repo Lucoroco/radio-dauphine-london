@@ -76,4 +76,4 @@ Messages are private one-to-one conversations with active accounts; recipients a
 
 ### Member portal URL
 
-The `portal-preview` deployment uses `https://www.rdl-dauphine.co.uk` as the canonical address for member invitations, password resets and automatic email links, including when an administrator opens a Vercel deployment alias. Request origin checks and Web Push registrations remain tied to their actual host. Production keeps its own `PORTAL_ORIGIN`; use that setting for local setup outside Vercel. Devices that installed an app from a Vercel alias must install it from the canonical domain and enable notifications there.
+The `portal-preview` deployment uses `https://rdl-dauphine.co.uk` as the canonical address for member invitations, password resets and automatic email links, including when an administrator opens a Vercel deployment alias. Request origin checks and Web Push registrations remain tied to their actual host. Production keeps its own `PORTAL_ORIGIN`; use that setting for local setup outside Vercel. Devices that installed an app from a Vercel alias must install it from the canonical domain and enable notifications there.

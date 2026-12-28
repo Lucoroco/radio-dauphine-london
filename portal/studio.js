@@ -1,3 +1,4 @@
+import {compressPhoto} from './photo.js';
 import {$,esc,button,modal,form,area,submit,short,time,empty,london} from './ui.js';
 const stamp=v=>v?london(v,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}):'Not recorded';
 const names=arr=>(arr||[]).map(p=>esc(p.name)+(p.external?' (guest)':'')).join(', ')||'None recorded';
@@ -21,21 +22,7 @@ export function reportForm(id){
  modal('Report a studio issue',form('studioReport:'+id,area('description','What happened?','','required maxlength="2000" rows="5"')+
  '<label>Photo (optional)<input name="studioPhoto" type="file" accept="image/*" capture="environment"></label><small>Use your camera or submit the description without a photo. Your report will be linked to this session.</small>',submit('Submit report')));
 }
-export async function compressReport(file){
- if(!file?.size)return '';
- if(file.size>25000000)throw Error('Choose a photo under 25 MB.');
- const url=URL.createObjectURL(file);
- try{
-  const img=new Image();img.src=url;await img.decode();
-  const c=document.createElement('canvas'),scale=Math.min(1,720/Math.max(img.width,img.height));
-  c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
-  const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height);
-  for(const q of [.75,.55,.35,.2]){const data=c.toDataURL('image/jpeg',q);if(data.length<=48000)return data;}
-  c.width=Math.max(1,Math.round(c.width*.55));c.height=Math.max(1,Math.round(c.height*.55));c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  const data=c.toDataURL('image/jpeg',.45);if(data.length<=48000)return data;
-  throw Error('Choose a smaller photo.');
- }finally{URL.revokeObjectURL(url);}
-}
+export const compressReport=file=>compressPhoto(file,{max:900});
 export function analyticsScope(D){
  const excluded=new Set((D.excluded_members||[]).map(p=>p.id));
  return {...D,members:D.members.filter(p=>!excluded.has(p.id)&&(!selected.size||selected.has(p.id))),requests:D.requests.filter(r=>!excluded.has(r.owner)&&!excluded.has(r.host)&&(!selected.size||selected.has(r.owner)||selected.has(r.host)||(r.details?.participants||[]).some(a=>!a.external&&D.members.some(p=>selected.has(p.id)&&p.email?.toLowerCase()===a.email?.toLowerCase()))))};

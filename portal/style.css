@@ -399,3 +399,5 @@ nav.mobile-nav{display:none}
 .attendance-row,.incident{display:grid;gap:5px;border-top:1px solid #e1e5ef;padding:10px 0}.incident .btn{justify-self:start}.incident-photo{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain}.incident p{margin:0;white-space:pre-wrap}
 @media(max-width:600px){.live-banner{align-items:stretch;flex-direction:column;padding:12px;margin-bottom:12px;gap:10px}.live-actions{justify-content:flex-start}.live-actions .btn{flex:1;padding:8px;min-width:74px}.studio-record{padding:12px}.studio-record dl{grid-template-columns:1fr;gap:5px}.studio-record dd{margin-bottom:5px}.studio-history>.row{flex-wrap:wrap}.studio-history>.row h2{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){.live-wave:before,.live-wave:after{animation:none}}
+.chat-peer b{display:flex;align-items:center;gap:8px;min-width:0}
+.chat-peer .avatar{width:32px;height:32px;flex-shrink:0}

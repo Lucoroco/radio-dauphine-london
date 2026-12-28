@@ -91,7 +91,7 @@ async function labels(db,user,data){
   return {name:stock.name,labels:await Promise.all(assets.map(async a=>({...a,image:await QR.toDataURL(a.code,{width:200,margin:4,errorCorrectionLevel:'M'})})))};
 }
 async function chat(db,u,d){
-  if(d.action==='chatIndex')return {members:await db.all(`SELECT p.id,p.name,p.position,p.status='Active' AND NOT p.must_change_password AS active,
+  if(d.action==='chatIndex')return {members:await db.all(`SELECT p.id,p.name,p.position,md5(p.profile_photo) AS photo_version,p.status='Active' AND NOT p.must_change_password AS active,
     last.body AS preview,last.sent_at,coalesce(unread.n,0)::int AS unread
     FROM people p
     LEFT JOIN LATERAL (SELECT body,sent_at FROM direct_messages WHERE (sender=$1 AND recipient=p.id) OR (sender=p.id AND recipient=$1) ORDER BY id DESC LIMIT 1) last ON true
@@ -100,7 +100,7 @@ async function chat(db,u,d){
     ORDER BY last.sent_at DESC NULLS LAST,p.name`,[u.id])};
   const peer=id(d.peer);
   check(peer!==u.id,'Choose another member.',400);
-  const person=await db.one("SELECT id,name,status='Active' AND NOT must_change_password AS active FROM people WHERE id=$1",[peer]);
+  const person=await db.one("SELECT id,name,md5(profile_photo) AS photo_version,status='Active' AND NOT must_change_password AS active FROM people WHERE id=$1",[peer]);
   check(person,'Member not found.',404);
   if(d.action==='chatThread'){
     const before=d.before==null?null:id(d.before);

@@ -63,7 +63,7 @@ export function settings(D){
 export function resources(D){
  const s=D.settings,R=D.resources||{};
  const external=(url,label)=>'<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
- const links=R.drive?'<section><h2>Shared Drive</h2><p>Open the RDL documents using your authorised Google account.</p><div class="actions">'+external(R.drive,'Open Members Drive')+(R.boardDrive?external(R.boardDrive,'Executive Board Drive'):'')+'</div></section>':'';
+ const links=R.folders?.length?'<section><h2>RDL Drive folders</h2><p>Open your authorised folders with your approved personal Google account.</p><div class="actions">'+R.folders.map(f=>external(f.url,esc(f.name))).join('')+'</div></section>':R.drive?'<section><h2>Shared Drive</h2><p>Open the RDL documents using your authorised Google account.</p><div class="actions">'+external(R.drive,'Open Members Drive')+(R.boardDrive?external(R.boardDrive,'Executive Board Drive'):'')+'</div></section>':'';
  const calendar=R.calendar?'<section><h2>Google Calendar</h2><p>The RDL calendar includes studio bookings and confirmed appointments. Automatic synchronisation requires a configured Google connection.</p>'+external(R.calendar,'Open Google Calendar')+'</section>':'';
  return title('Resources',can(D.user,'announcements')?button('announce','Edit announcement','primary','mail'):'')+links+calendar+
  `<section><h2>${esc(s.studio)}</h2><p>Daily from ${hh(s.opening)} to ${hh(s.closing)} London time. Choose a start time on the hour or half hour. Include everyone attending the session. For more than two hours, explain why you need extra time.</p><p>Wait for approval before travelling to the studio.</p><p class="pre">${esc(s.guidelines)}</p></section>`+

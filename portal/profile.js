@@ -1,3 +1,4 @@
+import {compressPhoto} from './photo.js';
 import {$,esc,avatar,button,field,form,submit,modal,select} from './ui.js';
 let wizard;
 const genders=['','Female','Male','Non-binary','Other','Prefer not to say'];
@@ -61,20 +62,11 @@ export async function profileAction(action,save){
 }
 export async function photoChange(input){
  const file=input.files[0];if(!file)return;
- if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('Choose a JPG, PNG or WebP under 12 MB.');
  const w=wizard;
- const image=await createImageBitmap(file);
- try{
-  const c=document.createElement('canvas');c.width=c.height=256;
-  const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,256,256);
-  const size=Math.min(image.width,image.height);
-  ctx.drawImage(image,(image.width-size)/2,(image.height-size)/2,size,size,0,0,256,256);
-  const photo=c.toDataURL('image/jpeg',.72);
-  if(photo.length>48000)throw Error('Choose a smaller photo.');
-  if(wizard===w&&$('dialog').open&&input.isConnected){
-    w.photo=photo;
-    if(w.onboarding&&w.step===3)show();
-    else if(!w.onboarding)$('.wizard-photo .avatar').outerHTML=avatar({...w.user,profile_photo:photo});
-  }
- }finally{image.close();}
+ const photo=await compressPhoto(file,{square:true,max:320});
+ if(wizard===w&&$('dialog').open&&input.isConnected){
+   w.photo=photo;
+   if(w.onboarding&&w.step===3)show();
+   else if(!w.onboarding)$('.wizard-photo .avatar').outerHTML=avatar({...w.user,profile_photo:photo});
+ }
 }

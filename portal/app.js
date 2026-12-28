@@ -1,3 +1,4 @@
+import {configureAudit} from './audit.js';
 import {liveBanner,reportForm,compressReport,analyticsScope,resetStudioAnalytics,historySection,toggleFilter,clearFilter,loadHistory} from './studio.js';
 import {mountChat,removeChat,scanner,stopScanner,showLabels,showIssues,scanButton} from './operations.js';
 import {configurePush,activatePush,clearPushPrompt,logoutPush} from './push-client.js';
@@ -124,7 +125,7 @@ async function api(data){
    return D;
  }
  if(data&&D&&!['login','activate'].includes(data.action))data={...data,actor:D.user.id};
- const res=await fetch('/api/portal',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
+ const res=await fetch('/api/portal',data?{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('The portal is temporarily unavailable.');
  const body=await res.json();
  if(!res.ok){
@@ -449,14 +450,15 @@ if(!demo&&'serviceWorker' in navigator)navigator.serviceWorker.addEventListener(
  // If signed out or still loading, retain the inbox destination through login.
  if(!query.has('chat'))location.assign('/dashboard?chat=1');
 });
+if(!demo)configureAudit(api,()=>D?.user);
 if(demo){
  import('./demo-data.js').then(({sampleWorkspace})=>{D=sampleWorkspace(demoRole==='member');render()}).catch(e=>{root.textContent='Preview unavailable.'});
 }
 else if(key)login();
-else refresh().catch(e=>login(e.status===401?'':e.message));
+else {const start=()=>refresh().catch(e=>{if(e.status===401)login();else{root.innerHTML='<main class="auth"><div class="credentials"><h2>Connection unavailable</h2><p>We could not load your workspace. Your session has not been signed out.</p><button class="btn primary" id="retry-load">Try again</button></div></main>';$('#retry-load').onclick=start;}});start();}
 setInterval(()=>{
  backgroundRefresh();
-},30000);
+},15000);
 window.addEventListener('focus',backgroundRefresh);
 window.addEventListener('offline',()=>syncState(true));
 window.addEventListener('online',backgroundRefresh);

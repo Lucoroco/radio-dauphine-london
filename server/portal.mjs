@@ -1,3 +1,4 @@
+import {driveFolders} from './drive.mjs';
 import {participantSQL,studioAction,studioActions} from './studio.mjs';
 import {operate,operations} from './operations.mjs';
 import {pushConfig,subscribePush,pushCopy} from './push.mjs';
@@ -52,7 +53,7 @@ export async function overview(db,user) {
   // Drive folders are private; Google still enforces account-specific sharing.
   // Never send the Board folder identifier to non-Board users.
   const boardAccess=user.president||user.roles.includes('Executive Board');
-  const resources={drive:'https://drive.google.com/drive/folders/14RkL0Nn2my4Uof74OT3Byxm4vXkBvGbx',boardDrive:boardAccess?'https://drive.google.com/drive/folders/1z8Vllbc-pNKe-csk7axBBWv5Ni85QENk':null,
+  const resources={folders:driveFolders({...user,teams:user.teams||[],shows:user.shows||[]}),drive:'https://drive.google.com/drive/folders/14RkL0Nn2my4Uof74OT3Byxm4vXkBvGbx',boardDrive:boardAccess?'https://drive.google.com/drive/folders/1z8Vllbc-pNKe-csk7axBBWv5Ni85QENk':null,
     calendar:boardAccess?'https://calendar.google.com/calendar/u/0/r':null};
   return {user,...data,integrations,resources};
 }

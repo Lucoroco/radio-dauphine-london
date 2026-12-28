@@ -1,3 +1,4 @@
+import {avatar} from './ui.js';
 import {$,esc,icon,modal,flash,short,time} from './ui.js';
 const dialog=typeof document==='undefined'?null:$('dialog');
 const qrIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M7 7h3v3H7zm7 0h3v3h-3zm-7 7h3v3H7zm7 0h3v3h-3z"/></svg>';
@@ -104,6 +105,7 @@ export async function showIssues(api,refresh){
   }catch(e){if(marker.isConnected)modal('Equipment issues','<p role="alert">'+esc(e.message)+'</p>');}
 }
 
+const chatAvatar=p=>avatar({...p,profile_photo:p.photo_version?'/api/portal?avatar='+Number(p.id)+'&v='+encodeURIComponent(p.photo_version):null});
 const chatIcon='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.8-4A8.5 8.5 0 1 1 20 11.5Z"/><path d="M8 10h8m-8 4h5"/></svg>';
 let chat=null;
 export function removeChat(){if(chat){chat.destroy();chat=null;}}
@@ -125,7 +127,7 @@ function makeChat(api,user){
   function setBadge(n){unreadCount=n;badge.textContent=n>99?'99+':n;badge.hidden=!n;launch.setAttribute('aria-label','Messages'+(n?', '+n+' unread':''));}
   function list(){
     const q=el('input').value.trim().toLowerCase();
-    el('.chat-members').innerHTML=members.filter(m=>m.name.toLowerCase().includes(q)).map(m=>`<button type="button" class="chat-member ${peer===m.id?'selected':''}" data-peer="${m.id}"><span class="avatar">${esc(m.name.split(/\s+/).slice(0,2).map(s=>s[0]).join(''))}</span><span><b>${esc(m.name)}</b><small>${esc(m.preview||(!m.active?'Account unavailable':m.position||'RDL member'))}</small></span>${m.unread?'<b class="chat-count">'+m.unread+'</b>':''}</button>`).join('')||'<p class="chat-empty">No members found.</p>';
+    el('.chat-members').innerHTML=members.filter(m=>m.name.toLowerCase().includes(q)).map(m=>`<button type="button" class="chat-member ${peer===m.id?'selected':''}" data-peer="${m.id}">${chatAvatar(m)}<span><b>${esc(m.name)}</b><small>${esc(m.preview||(!m.active?'Account unavailable':m.position||'RDL member'))}</small></span>${m.unread?'<b class="chat-count">'+m.unread+'</b>':''}</button>`).join('')||'<p class="chat-empty">No members found.</p>';
   }
   function showMessages(scrollBottom=false,prepend=false){
     const previous=history.scrollHeight,top=history.scrollTop;
@@ -147,7 +149,7 @@ function makeChat(api,user){
       if(!alive||seq!==sequence||p!==peer||panel.hidden)return;
       if(JSON.stringify(members)!==JSON.stringify(inbox.members)){members=inbox.members;list();}
       setBadge(members.reduce((n,m)=>n+m.unread,0));
-      if(thread){el('.chat-peer b').textContent=thread.person.name;el('.chat-compose').hidden=!thread.person.active;
+      if(thread){const peerHeader=el('.chat-peer b'),peerMarkup=chatAvatar(thread.person)+esc(thread.person.name);if(peerHeader.innerHTML!==peerMarkup)peerHeader.innerHTML=peerMarkup;el('.chat-compose').hidden=!thread.person.active;
         const old=messages;const map=new Map([...old,...thread.messages].map(m=>[m.id,m]));messages=[...map.values()].sort((a,b)=>a.id-b.id);
         if(!old.length)more=thread.more;
         if(force||JSON.stringify(old)!==JSON.stringify(messages))showMessages(force);
@@ -182,7 +184,7 @@ function makeChat(api,user){
     catch(e){if(alive&&seq===sequence)errorText(el('.chat-error'),e);}finally{sending=false;b.disabled=false;text.disabled=false;if(alive&&peer===p)text.focus();}
   }
   el('.chat-compose button').onclick=send;text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}};
-  const timer=setInterval(()=>update(),12000);
+  const timer=setInterval(()=>update(),7000);
   const visible=()=>{if(!document.hidden)update();};document.addEventListener('visibilitychange',visible);
   dock.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close();}});
   return {user:user.id,badge:setBadge,open,destroy(){alive=false;clearInterval(timer);document.removeEventListener('visibilitychange',visible);dock.remove();drafts.clear();}};

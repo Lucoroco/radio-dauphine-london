@@ -1,3 +1,4 @@
+import {audit} from './security.mjs';
 import {check, token, digest, matches, passwordHash, transaction} from './db.mjs';
 
 export const publicFields = 'id,name,email,position,roles,teams,shows,status,permissions,president';
@@ -48,7 +49,8 @@ export async function signIn(data,ip) {
     check(account,'This link or login is no longer valid.',401);
     if(invite) await all("INSERT INTO activity(actor,person,message) VALUES($1,$1,'Account activated')",[account.id]);
     const key=token();
-    await all("INSERT INTO sessions VALUES($1,$2,now()+interval '12 hours')",[digest(key),account.id]);
+    await all("INSERT INTO sessions VALUES($1,$2,'infinity')",[digest(key),account.id]);
+    await audit({all},account.id,'security',invite?'activate':'login');
     await all('DELETE FROM limits WHERE bucket=$1',[digest('login:'+(email||secret))]);
     return key;
   });

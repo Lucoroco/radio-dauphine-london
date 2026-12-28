@@ -1,3 +1,5 @@
+import {driveRoster} from '../server/drive.mjs';
+import {audit,sessionLifetime,logInteractions} from '../server/security.mjs';
 import {studioReads} from '../server/studio.mjs';
 import {readOperations} from '../server/operations.mjs';
 import {waitUntil} from '@vercel/functions';
@@ -10,7 +12,7 @@ import {canonicalPortalOrigin,requestPortalOrigin} from '../server/origin.mjs';
 
 const cookie='__Host-rdl';
 function setLogin(res,key){
-  const lifetime=key?43200:0;
+  const lifetime=key?sessionLifetime:0;
   res.setHeader('Set-Cookie',[
     cookie+'='+key+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+lifetime,
     '__Host-rdl-menu='+(key?'1':'')+'; Path=/; Secure; SameSite=Lax; Max-Age='+lifetime
@@ -31,11 +33,25 @@ export default async function handle(req,res){
     const url=new URL(req.url,origin);
     const key=(req.headers.cookie||'').split(/;\s*/).find(pair=>pair.startsWith(cookie+'='))?.slice(cookie.length+1);
     if(req.method==='GET'){
+      if(url.searchParams.has('driveSync'))return json(await transaction(db=>driveRoster(db,req.headers.authorization),false),200);
       if(url.searchParams.has('worker')){
         check(process.env.CRON_SECRET && req.headers.authorization==='Bearer '+process.env.CRON_SECRET);
         const {deliver}=await import('../server/delivery.mjs');
+        await transaction(async db=>{await db.all("DELETE FROM audit_events WHERE occurred_at<now()-interval '90 days'");}).catch(()=>console.warn("Audit retention unavailable."));
         await deliver(null,false,true);
         return json({ok:true});
+      }
+      if(url.searchParams.has('avatar')){
+        const photo=await transaction(async db=>{
+          const user=await session(db,key);check(!user.must_change_password);
+          const id=Number(url.searchParams.get('avatar')),version=url.searchParams.get('v');
+          check(Number.isSafeInteger(id)&&id>0&&/^[a-f0-9]{32}$/.test(version||''),'Invalid photo.',400);
+          return db.one(`SELECT profile_photo FROM people p WHERE p.id=$1 AND md5(p.profile_photo)=$2
+          AND (p.id=$3 OR (p.status='Active' AND NOT p.must_change_password) OR EXISTS(SELECT 1 FROM direct_messages WHERE (sender=$3 AND recipient=p.id) OR (recipient=$3 AND sender=p.id)))`,[id,version,user.id]);
+        },false);
+        check(photo?.profile_photo,'Photo unavailable.',404);
+        const match=photo.profile_photo.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);check(match,'Photo unavailable.',404);
+        res.setHeader('Content-Type',match[1]);return res.end(Buffer.from(match[2],'base64'));
       }
       const pdf=url.searchParams.get('confirmation'),studioPdf=url.searchParams.has('studioHistoryPdf');
       const result=await transaction(async db=>{
@@ -44,6 +60,7 @@ export default async function handle(req,res){
         if(studioPdf)return (await import('../server/studio-pdf.mjs')).studioPdf(db,user,url.searchParams.getAll('member'));
         return pdf?(await import('../server/confirmation.mjs')).confirmation(db,user,Number(pdf)):overview(db,user);
       },false);
+      if(key)setLogin(res,key);
       if(!pdf&&!studioPdf) return json(result);
       res.setHeader('Content-Type','application/pdf');
       res.setHeader('Content-Disposition',studioPdf?'attachment; filename="RDL-Studio-Analytics.pdf"':'attachment; filename="RDL-Booking-'+Number(pdf)+'.pdf"');
@@ -58,8 +75,15 @@ export default async function handle(req,res){
       setLogin(res,await signIn(data,ip));
       return json({ok:true});
     }
-    const result=await transaction(async db=>change(db,await session(db,key),data,origin,key,canonicalPortalOrigin()),![...readOperations,...studioReads].includes(data.action));
-    if(data.action==='signout') setLogin(res,'');
+    const read=[...readOperations,...studioReads].includes(data.action);
+    const result=await transaction(async db=>{
+      const user=await session(db,key);
+      if(data.action==='logInteractions'){check(!user.must_change_password);return logInteractions(db,user,data);}
+      const result=await change(db,user,data,origin,key,canonicalPortalOrigin());
+      if(!read)await audit(db,user.id,['signout','changePassword','setTemporaryPassword','disable','invite','deleteMember'].includes(data.action)?'security':'action',data.action);
+      return result;
+    },!read);
+    if(data.action==='signout') setLogin(res,'');else if(key)setLogin(res,key);
     if(data.action==='sendInvite'){
       const {sendInvitation}=await import('../server/delivery.mjs');
       check(await sendInvitation(result.recipient,result.invite,{subject:result.subject,text:result.text}),

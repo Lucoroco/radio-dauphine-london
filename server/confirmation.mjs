@@ -2,13 +2,14 @@ import PDFDocument from 'pdfkit';
 import {DateTime} from 'luxon';
 import {zone} from './requests.mjs';
 import {check} from './db.mjs';
+import {participantSQL} from './studio.mjs';
 
 export async function confirmation(db,user,id){
-  check(user.president);
+  check(!user.must_change_password);
   const booking=await db.one(`SELECT r.*,p.name AS responsible,a.name AS approved_by,a.position,
     s.studio,s.instructions FROM requests r JOIN people p ON p.id=r.owner
-    JOIN people a ON a.id=r.approver CROSS JOIN settings s
-    WHERE r.id=$1 AND r.kind='Studio' AND r.status='Confirmed'`,[id]);
+    LEFT JOIN people a ON a.id=r.approver CROSS JOIN settings s JOIN people viewer ON viewer.id=$2
+    WHERE r.id=$1 AND r.kind='Studio' AND r.status='Confirmed' AND ($3 OR ${participantSQL('r','viewer')})`,[id,user.id,!!user.president]);
   check(booking,'Only confirmed bookings can be downloaded.',404);
   const start=DateTime.fromJSDate(booking.starts,{zone});
   const end=DateTime.fromJSDate(booking.ends,{zone});
@@ -36,7 +37,7 @@ export async function confirmation(db,user,id){
   field('Booking lead',booking.responsible);
   field('Participants',booking.details.participants.map((p,i)=>(i+1)+'. '+p.first+' '+p.last+(p.external?' (guest)':'')).join('\n'));
   field('Access instructions',booking.instructions);
-  field('Approved by',booking.approved_by+' · '+booking.position+' · Radio Dauphine London');
+  field('Approved by',(booking.approved_by||'RDL')+' · '+(booking.position||'Booking team')+' · Radio Dauphine London');
   doc.end();
   return done;
 }

@@ -47,14 +47,14 @@ export function detail(D,r){
  }
  if(pending||['Blocked','Confirmed'].includes(r.status)){
   if(canRequest(u,r.kind)&&(admin&&!r.host||owner||u.president)&&Date.parse(r.starts)>Date.now())actions+=button('edit:'+r.id,'Edit');
-  if(admin||Date.parse(r.starts)>Date.now())actions+=action('Cancelled',r.kind==='Block'?'Unblock':'Cancel request','danger');
+  if(admin||owner&&Date.parse(r.starts)>Date.now())actions+=action('Cancelled',r.kind==='Block'?'Unblock':'Cancel request','danger');
  }
- if(!D.demo&&u.president&&r.kind==='Studio'&&r.status==='Confirmed')actions+=`<a class="btn" href="/api/portal?confirmation=${r.id}">${icon('download')} Generate booking confirmation</a>`;
+ if(!D.demo&&(u.president||owner||d.participants?.some(p=>!p.external&&p.email?.toLowerCase()===u.email?.toLowerCase()))&&r.kind==='Studio'&&r.status==='Confirmed')actions+=`<a class="btn" href="/api/portal?confirmation=${r.id}">${icon('download')} Download booking confirmation</a>`;
  if(r.status==='Confirmed'&&['Studio','Appointment','Street Interview'].includes(r.kind))actions+=button('exportCalendar:'+r.id,'Add to my calendar','','download');
  const events=D.activity.filter(a=>a.request===r.id).slice().reverse();
  const timeline=events.length?events.map(e=>'<li><b>'+esc(e.message)+'</b><small>'+short(e.created_at)+' · '+time(e.created_at)+'</small></li>').join(''):
  (r.created_at?'<li><b>Request submitted</b><small>'+short(r.created_at)+' · '+time(r.created_at)+'</small></li>':'')+'<li><b>Current status: '+esc(current(r))+'</b></li>';
- modal(r.kind+' #'+r.id,`<div class="row"><h3>${esc(label(r))}</h3>${status(current(r))}</div><p>${when(r)} · London</p>
+ modal(kindLabel[r.kind]||r.kind,`<div class="row"><h3>${esc(label(r))}</h3>${status(current(r))}</div><p>${when(r)} · London</p>
  <dl>${values.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><h3>Request history</h3><ol class="timeline">${timeline}</ol>
  ${actions?form('decide:'+r.id,actions.includes('type="submit"')?area('response','Response or cancellation note'):'',actions):''}`);
 }
@@ -170,8 +170,8 @@ export function calendar(D,focus,daily){
  const busy=new Map();
  for(const s of D.slots){
    if(day(s.starts)<dates[0]||day(s.starts)>dates.at(-1))continue;
-   for(let ms=Date.parse(s.starts);ms<Date.parse(s.ends);ms+=1800000)
-     busy.set(localKey(day(ms),time(ms)),{status:s.status,starts:new Date(ms).toISOString()});
+   for(let ms=Math.floor(Date.parse(s.starts)/1800000)*1800000;ms<Date.parse(s.ends);ms+=1800000)
+     busy.set(localKey(day(ms),time(ms)),{status:s.status,starts:new Date(ms).toISOString(),requester:s.requester});
  }
  const now=localKey(today(),time(Date.now()));
  let table='<div class="calendar '+(daily?'daily':'')+'"><b>London time</b>'+dates.map(d=>`<b class="${d===today()?'today':''}">${london(d+'T12:00Z',{weekday:'short',day:'numeric'})}</b>`).join('');
@@ -179,11 +179,11 @@ export function calendar(D,focus,daily){
    const t=hh(i);
    table+=`<small>${t}</small>`;
    for(const date of dates){
-     const key=localKey(date,t),info=busy.get(key),state=key<=now?'Unavailable':info?.status||'Available';
-     const mine=D.requests.find(r=>['Studio','Block'].includes(r.kind)&&['Blocked','Confirmed','Pending'].includes(r.status)&&day(r.starts)===date&&time(r.starts)<=t&&time(r.ends)>t);
-     const act=mine?'detail:'+mine.id:!canRequest(D.user,'Studio')?'':state==='Available'?'slot:'+date+':'+i:['Pending','Confirmed'].includes(state)?'wait:'+Date.parse(info.starts):'';
+     const key=localKey(date,t),info=busy.get(key),state=info?.status||(key<=now?'Unavailable':'Available');
+     const mine=D.requests.find(r=>['Studio','Block'].includes(r.kind)&&['Blocked','Confirmed','Pending'].includes(r.status)&&day(r.starts)===date&&mins(time(r.starts))<i+30&&mins(time(r.ends))>i);
+     const act=mine?'detail:'+mine.id:!canRequest(D.user,'Studio')?'':state==='Available'?'slot:'+date+':'+i:['Pending','Confirmed'].includes(state)&&key>now?'wait:'+Date.parse(info.starts):'';
      const appointments=meetings.filter(r=>day(r.starts)===date&&mins(time(r.starts))>=i&&mins(time(r.starts))<i+30);
-     table+=`<div class="calendar-cell"><button data-act="${act}" ${act?'':'disabled'} class="${state}" aria-label="${date} ${t} ${state}">${mine?'View':state==='Available'?(act?'+':'Free'):state==='Unavailable'?'':state}</button>${appointments.map(r=>`<button class="appointment-marker" data-act="detail:${r.id}" aria-label="Appointment ${time(r.starts)}">Meeting ${time(r.starts)}</button>`).join('')}</div>`;
+     table+=`<div class="calendar-cell"><button data-act="${act}" ${act?'':'disabled'} class="${state}" aria-label="${date} ${t} ${state}">${info?.status==='Confirmed'&&info.requester?esc(info.requester):mine?'View':state==='Available'?(act?'+':'Free'):state==='Unavailable'?'':state}</button>${appointments.map(r=>`<button class="appointment-marker" data-act="detail:${r.id}" aria-label="Appointment ${time(r.starts)}">Meeting ${time(r.starts)}</button>`).join('')}</div>`;
    }
  }
 
@@ -211,7 +211,7 @@ export function bookingAdvance(D,direction=1){
  if(direction>0){
    const fields=f.querySelectorAll('.booking-step[data-step="'+i+'"] input,.booking-step[data-step="'+i+'"] textarea,.booking-step[data-step="'+i+'"] select');
    for(const el of fields)if(!el.closest('[hidden]')&&!el.reportValidity())return;
-   if(i===2&&!f.querySelector('.participant')){alert('Add at least one participant.');return;}
+   if(i===2&&!f.querySelector('.participant')){f.querySelector('.error').textContent='Add at least one participant.';return;}
  }
  bookingStep(i+direction);updateFields(D);
 }

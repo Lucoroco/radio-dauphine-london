@@ -12,7 +12,7 @@ for (const president of [false,true]) test((president?'President':'Member')+' ov
  assert.deepEqual(params,[17,president,president,president]);
  assert.match(sql,/r.owner=\$1 OR r.host=\$1 OR \$2/);
  assert.match(sql,/person=\$1 AND created_at<=now\(\)/);
- assert.match(sql,/SELECT starts,ends,status FROM requests/);
+ assert.match(sql,/SELECT starts,ends,status,CASE WHEN kind='Studio'/);
  assert.equal(sql.includes('FROM activity a'),president);
  assert.equal(sql.includes('FROM jobs WHERE'),president);
  assert.equal(sql.includes('email,position,roles,teams,shows,status,permissions,president FROM people'),president);

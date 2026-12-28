@@ -25,9 +25,9 @@ export async function overview(db,user) {
     ${aggregate(`SELECT r.*,p.name AS requester,h.name AS host_name,e.name AS equipment,a.name AS approver_name
       FROM requests r JOIN people p ON p.id=r.owner LEFT JOIN people h ON h.id=r.host
       LEFT JOIN equipment e ON e.id=r.item LEFT JOIN people a ON a.id=r.approver
-      WHERE r.owner=$1 OR r.host=$1 OR $2 OR ($3 AND r.kind IN ('Studio','Block')) OR ($4 AND r.kind='Equipment')
+      WHERE r.owner=$1 OR r.host=$1 OR $2 OR ($3 AND r.kind IN ('Studio','Block')) OR ($4 AND r.kind='Equipment') OR (r.kind='Studio' AND r.status='Confirmed' AND EXISTS (SELECT 1 FROM people viewer WHERE viewer.id=$1 AND ${participantSQL('r','viewer')}))
       ORDER BY r.starts ASC,r.id ASC`)} AS requests,
-    ${aggregate(`SELECT starts,ends,status FROM requests WHERE kind IN ('Studio','Block')
+    ${aggregate(`SELECT starts,ends,status,CASE WHEN kind='Studio' AND status='Confirmed' THEN (SELECT name FROM people WHERE id=requests.owner) END AS requester FROM requests WHERE kind IN ('Studio','Block')
       AND status IN ('Pending','Blocked','Confirmed') AND ends>now()-interval '31 days' ORDER BY starts,id`)} AS slots,
     ${aggregate('SELECT starts FROM waitlist WHERE person=$1 AND starts>now() ORDER BY starts')} AS waiting,
     ${aggregate(`SELECT e.*,

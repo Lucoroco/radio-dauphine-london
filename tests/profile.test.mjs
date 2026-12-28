@@ -66,3 +66,11 @@ test('successful pending request acknowledgement distinguishes submission from a
   requestReceipt('Studio',true);assert.match(dialog.innerHTML,/Request updated/);assert.match(dialog.innerHTML,/studio booking request is awaiting review/);
  }finally{globalThis.document=prev;}
 });
+
+test('confirmed booking calendar shows the booking lead, including an off-grid simulation',async()=>{
+ const {calendar}=await import('../portal/requests.js');
+ const D={user:{president:true,permissions:[],roles:[]},settings:{studio:'Test',opening:540,closing:660},slots:[{status:'Confirmed',starts:'2027-01-20T09:05:00Z',ends:'2027-01-20T09:35:00Z',requester:'Test Member'}],requests:[]};
+ const html=calendar(D,'2027-01-20',true);
+ assert.match(html,/class="Confirmed" aria-label="2027-01-20 09:00 Confirmed">Test Member/);
+ assert.match(html,/class="Confirmed" aria-label="2027-01-20 09:30 Confirmed">Test Member/);
+});

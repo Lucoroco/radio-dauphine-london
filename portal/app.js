@@ -1,8 +1,8 @@
 import {configureAudit} from './audit.js';
-import {liveBanner,reportForm,compressReport,analyticsScope,resetStudioAnalytics,historySection,toggleFilter,clearFilter,loadHistory} from './studio.js';
+import {liveBanner,reportForm,reportPhoto,analyticsScope,resetStudioAnalytics,historySection,toggleFilter,clearFilter,loadHistory} from './studio.js';
 import {mountChat,removeChat,scanner,stopScanner,showLabels,showIssues,scanButton} from './operations.js';
 import {configurePush,activatePush,clearPushPrompt,logoutPush} from './push-client.js';
-import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,requestReceipt,short,time,today,shift,hh,london} from './ui.js';
+import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,askConfirm,requestReceipt,short,time,today,shift,hh,london} from './ui.js';
 import {rows,open,review,can,canRequest,findSlot,bookingAdvance,calendar,inventory,item,requestForm,participant,updateFields,list,filterRequests,detail,propose} from './requests.js';
 import {profileWizard,profileAction,photoChange,passwordForm,accountModal} from './profile.js';
 import {pendingReview,upcoming,groupsView,announcementsView,analytics,calendarEvent} from './workspace.js';
@@ -321,6 +321,8 @@ function payload(f,submitter){
  if(['request','decide'].includes(action)&&data.id)data.revision=byId(D.requests,data.id).revision;
  return data;
 }
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="/"]');if(a)try{sessionStorage.setItem('rdl-return-from-portal','1');}catch{}},true);
+document.addEventListener('invalid',e=>{e.preventDefault();const f=e.target.form;const out=f?.querySelector('.error');if(out){out.textContent=e.target.validationMessage;out.scrollIntoView({block:'nearest'});}else flash(e.target.validationMessage);},true);
 let busy=false;
 document.addEventListener('submit',async e=>{
  e.preventDefault();
@@ -329,8 +331,8 @@ document.addEventListener('submit',async e=>{
  const label=e.submitter?.textContent;
  try{
   const data=payload(e.target,e.submitter);
-  if(data.action==='studioReport'){busy=true;e.submitter.disabled=true;data.photo=await compressReport(data.studioPhoto);delete data.studioPhoto;}
-  if(data.status==='Cancelled'&&!confirm('Cancel this request and release its reservation?'))return;
+  if(data.action==='studioReport'){busy=true;e.submitter.disabled=true;data.photo=reportPhoto(e.target);}
+  if(data.status==='Cancelled'&&!await askConfirm('Cancel this request and release its reservation?'))return;
   busy=true;e.submitter.disabled=true;
   if(data.action==='request'){e.submitter.textContent='Sending…';e.target.setAttribute('aria-busy','true');}
   await save(data);
@@ -351,7 +353,7 @@ document.addEventListener('click',async e=>{
   }
   if(act==='studioCheckin'||act==='studioCheckout'){
     const r=D.live_sessions?.find(r=>r.id===Number(arg));if(!r)return;
-    if(act==='studioCheckout'&&r.owner===D.user.id&&!confirm('Check out and close the studio session for everyone? Any unused time will be released.'))return;
+    if(act==='studioCheckout'&&r.owner===D.user.id&&!await askConfirm('Check out and close the studio session for everyone? Any unused time will be released.'))return;
     busy=true;target.disabled=true;try{await save({action:act,id:r.id});}finally{busy=false;target.disabled=false;}return;
   }
   if(act==='studioReport')return reportForm(Number(arg));

@@ -72,14 +72,19 @@
  const media=matchMedia('(max-width: 760px)');
  const logo=document.querySelector(".mast .brand img");
  if(logo?.srcset&&!logo.srcset.includes("534w"))logo.srcset+=", /assets/10171a2c5898.png 534w";
+ link.addEventListener('click',()=>{try{sessionStorage.setItem('rdl-return-from-portal','1');}catch{}});
  const label=()=>{link.textContent=media.matches?'Dashboard':'Members Dashboard';};
  label();media.addEventListener?.('change',label);
  const menu=document.querySelector('#all-pages');
  if(!menu)return;
+ let leaving=false;
+ menu.addEventListener('click',event=>{const a=event.target.closest('a[href]');if(!a||a.target==='_blank'||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;leaving=true;if(new URL(a.href,location.href).pathname==='/dashboard')try{sessionStorage.setItem('rdl-return-from-portal','1');}catch{}},true);
+ window.addEventListener('pagehide',()=>{leaving=true;},true);
  new MutationObserver(()=>{
+   if(leaving)return;
    if(menu.open&&!history.state?.rdlMenu)history.pushState({rdlMenu:true},'',location.href);
    else if(!menu.open&&history.state?.rdlMenu)history.back();
  }).observe(menu,{attributes:true,attributeFilter:['open']});
  window.addEventListener('popstate',()=>{if(menu.open&&!history.state?.rdlMenu)menu.querySelector('button').click();});
- window.addEventListener('pageshow',()=>{if(history.state?.rdlMenu&&!menu.open)history.replaceState(null,'',location.href);});
+ window.addEventListener('pageshow',()=>{leaving=false;if(history.state?.rdlMenu&&!menu.open)history.replaceState(null,'',location.href);});
 })();

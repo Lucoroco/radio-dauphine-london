@@ -4,3 +4,5 @@
 .rdl-legal-links{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:.8rem}.rdl-legal-links a,.cookie-settings{color:inherit;text-decoration:underline}.cookie-settings{padding:0;background:transparent;border:0}
 .portal-legal{padding:12px 18px;font:12px/1.5 system-ui;color:#58657f;display:flex;gap:14px;flex-wrap:wrap;justify-content:center}.portal-legal a{color:inherit}
 @media(max-width:760px){.portal-legal{padding-bottom:85px}.rdl-privacy{bottom:max(12px,env(safe-area-inset-bottom));padding:14px}.privacy-buttons button{flex:1;min-width:105px}}
+
+.rdl-privacy .privacy-buttons{display:flex;flex-direction:column;gap:8px}.rdl-privacy .privacy-accept{background:#173ad1;color:#fff;border-color:#173ad1;width:100%;border-radius:11px;min-height:46px}.rdl-privacy .privacy-accept:hover,.rdl-privacy .privacy-accept:focus-visible{background:#132dab}.rdl-privacy .privacy-custom{border:0;background:transparent;color:#465775;font-weight:600;min-height:38px;text-decoration:underline;text-underline-offset:3px}.rdl-privacy .privacy-options{border-top:1px solid #e0e5ef;margin-top:8px}.rdl-privacy .privacy-save{width:100%;border-radius:10px}

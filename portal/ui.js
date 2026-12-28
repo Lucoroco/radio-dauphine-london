@@ -71,3 +71,15 @@ export function requestReceipt(kind,updated=false){
  <span class="tag Pending">Pending approval</span>
  <div class="actions">${button('close','Done','primary')}</div></div>`);
 }
+
+// Separate top-layer confirmation, preserving any open form and its values.
+export function askConfirm(message){
+ return new Promise(resolve=>{
+  const box=document.createElement('dialog');box.className='rdl-confirm';box.setAttribute('aria-label','Confirm action');
+  box.innerHTML='<h2>Confirm action</h2><p>'+esc(message)+'</p><div class="actions"><button type="button" class="btn" data-answer="no">Go back</button><button type="button" class="btn primary" data-answer="yes">Confirm</button></div>';
+  document.body.append(box);
+  let accepted=false;
+  box.addEventListener('click',e=>{const a=e.target.closest('[data-answer]');if(a){accepted=a.dataset.answer==='yes';box.close();}});
+  box.addEventListener('close',()=>{box.remove();resolve(accepted);},{once:true});box.showModal();
+ });
+}

@@ -11,7 +11,9 @@ with sync_playwright() as pw:
         banner.wait_for()
         assert pg.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
         assert banner.bounding_box()['width']<=width
-        pg.locator('[data-privacy=reject]').click()
+        pg.locator('[data-privacy=custom]').click()
+        pg.locator('[name=diagnostics]').uncheck()
+        pg.locator('[data-privacy=save]').click()
         assert pg.evaluate('window.RDLPrivacy.diagnostics()') is False
         pg.reload()
         assert banner.count()==0

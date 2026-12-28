@@ -182,8 +182,13 @@ export async function schedule(db,user,data) {
     // The requester receives an in-app receipt, not a submission email.
     // Reviewers still receive the request; approval/decline emails are unchanged.
     const submission=data.action==='request' && row.status==='Pending' && ['Studio','Appointment','Street Interview'].includes(row.kind);
-    for(const id of new Set([president.id,row.owner,row.host].filter(Boolean)))
-      await notify(db,id,saved.id,notice,confirmed?saved.revision:null,!(submission&&id===row.owner),submission&&id===row.owner?null:pushCopy(row.kind,row.status),saved.revision);
+    const reviewers=submission&&row.kind==='Studio'?await db.all("SELECT id FROM people WHERE status='Active' AND NOT must_change_password AND (president OR 'studio'=ANY(permissions))"):[];
+    const reviewIds=new Set([president.id,row.host,...reviewers.map(p=>p.id)].filter(Boolean));
+    for(const id of new Set([row.owner,...reviewIds])){
+      const needsReview=submission&&reviewIds.has(id);
+      const push=needsReview?{title:row.kind==='Studio'?'Studio booking to approve':row.kind+' request to approve',body:'Open RDL to review the request.',url:row.kind==='Appointment'?'/appointments':'/requests'}:submission&&id===row.owner?null:pushCopy(row.kind,row.status);
+      await notify(db,id,saved.id,notice,confirmed?saved.revision:null,!(submission&&id===row.owner),push,saved.revision);
+    }
   }
   if(row.kind==='Studio'){
     await db.all("DELETE FROM jobs WHERE request=$1 AND (kind='reminder' OR (kind='push' AND payload->>'reminder'='true'))",[saved.id]);

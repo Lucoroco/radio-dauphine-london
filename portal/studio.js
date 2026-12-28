@@ -37,9 +37,43 @@ export function liveBanner(D){
  }).join('');
 }
 setInterval(()=>{if(current&&$('#studio-live')&&!document.hidden)liveBanner(current)},10000);
+let reportCamera=null,reportGeneration=0;
+function stopReportCamera(){reportGeneration++;reportCamera?.getTracks().forEach(t=>t.stop());reportCamera=null;}
+if(typeof document!=='undefined'){
+ const dialog=$('dialog');
+ dialog?.addEventListener('close',stopReportCamera);
+ if(dialog)new MutationObserver(()=>{if(!dialog.querySelector('#report-video'))stopReportCamera();}).observe(dialog,{childList:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopReportCamera();});
+ window.addEventListener('pagehide',stopReportCamera);
+}
+export function reportPhoto(f){return f?.dataset.reportPhoto||'';}
 export function reportForm(id){
+ stopReportCamera();
  modal('Report a studio issue',form('studioReport:'+id,area('description','What happened?','','required maxlength="2000" rows="5"')+
- '<label>Photo (optional)<input name="studioPhoto" type="file" accept="image/*" capture="environment"></label><small>Use your camera or submit the description without a photo. Your report will be linked to this session.</small>',submit('Submit report')));
+ '<div class="report-camera"><video id="report-video" playsinline muted autoplay hidden></video><img id="report-preview" alt="Captured report photo" hidden><div class="actions"><button type="button" class="btn" id="report-start">Take a photo</button><button type="button" class="btn primary" id="report-capture" hidden>Capture photo</button><button type="button" class="btn" id="report-remove" hidden>Remove photo</button></div><p id="report-camera-status" role="status"></p></div><small>A photo is optional. Your report will be linked to this session.</small>',submit('Submit report')));
+ const f=$('dialog form'),video=$('#report-video'),preview=$('#report-preview'),start=$('#report-start'),capture=$('#report-capture'),remove=$('#report-remove'),status=$('#report-camera-status');
+ start.onclick=async()=>{
+  stopReportCamera();const generation=reportGeneration;start.disabled=true;status.textContent='Opening camera…';
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+   if(generation!==reportGeneration||!video.isConnected||!$('dialog').open){stream.getTracks().forEach(t=>t.stop());return;}
+   reportCamera=stream;video.srcObject=stream;video.hidden=false;preview.hidden=true;
+   await video.play();capture.hidden=false;status.textContent='Frame the problem and capture the photo.';
+  }catch{stopReportCamera();video.hidden=true;capture.hidden=true;preview.hidden=!f.dataset.reportPhoto;status.textContent='Camera unavailable. Allow camera access or submit your report without a photo.';}
+  finally{start.disabled=false;}
+ };
+ capture.onclick=async()=>{
+  if(!video.videoWidth)return;
+  capture.disabled=true;
+  try{
+   const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
+   f.dataset.reportPhoto=await compressPhoto(blob,{max:900});
+   preview.src=f.dataset.reportPhoto;preview.hidden=false;remove.hidden=false;start.textContent='Retake photo';status.textContent='Photo ready.';
+  }catch{status.textContent='Could not capture photo. Please try again.';}
+  finally{stopReportCamera();video.srcObject=null;video.hidden=true;capture.hidden=true;capture.disabled=false;}
+ };
+ remove.onclick=()=>{stopReportCamera();delete f.dataset.reportPhoto;preview.removeAttribute('src');preview.hidden=true;remove.hidden=true;video.hidden=true;capture.hidden=true;start.textContent='Take a photo';status.textContent='';};
 }
 export const compressReport=file=>compressPhoto(file,{max:900});
 export function analyticsScope(D){
@@ -59,7 +93,7 @@ function paint(){
  const el=$('#studio-history-list');if(!el)return;
  if(historyError){el.innerHTML='<p class="error">'+esc(historyError)+'</p>';return;}
  if(!historyData){el.innerHTML='<p class="muted">Loading session history…</p>';return;}
- el.innerHTML=historyData.bookings.map(r=>`<article class="studio-record"><div class="row"><h3>${esc(r.title||'Studio booking')}</h3><span class="tag">${esc(r.status)}</span></div><p class="muted">#${r.id} · ${esc(r.requester)} · ${esc(r.group||'')}</p><dl><dt>Reserved</dt><dd>${stamp(r.scheduled_start)} - ${stamp(r.scheduled_end)}</dd><dt>Session closed</dt><dd>${stamp(r.closed_at)}</dd><dt>Expected members</dt><dd>${names(r.expected)}</dd></dl><h4>Attendance (${r.attendance.length})</h4>${r.attendance.map(a=>`<div class="attendance-row"><b>${esc(a.name)}</b><small>In: ${stamp(a.checked_in)}</small><small>Out: ${stamp(a.checked_out)}</small></div>`).join('')||empty('No check-ins recorded.')}<h4>Reports (${r.reports.length})</h4>${r.reports.map(x=>`<div class="incident"><b>${esc(x.author||'Deleted account')} · ${stamp(x.created_at)}</b><p class="pre">${esc(x.description)}</p><small>Checked in at report time: ${names(x.present)}</small><small>Expected: ${names(x.expected)}</small>${x.has_photo?button('studioPhoto:'+x.id,'View photo'):''}</div>`).join('')||empty('No incidents reported.')}</article>`).join('')||empty('No studio bookings match this selection.');
+ el.innerHTML=historyData.bookings.map(r=>`<article class="studio-record"><div class="row"><h3>${esc(r.title||'Studio booking')}</h3><span class="tag">${esc(r.status)}</span></div><p class="muted">${esc(r.requester)} · ${esc(r.group||'')}</p><dl><dt>Reserved</dt><dd>${stamp(r.scheduled_start)} - ${stamp(r.scheduled_end)}</dd><dt>Session closed</dt><dd>${stamp(r.closed_at)}</dd><dt>Expected members</dt><dd>${names(r.expected)}</dd></dl><h4>Attendance (${r.attendance.length})</h4>${r.attendance.map(a=>`<div class="attendance-row"><b>${esc(a.name)}</b><small>In: ${stamp(a.checked_in)}</small><small>Out: ${stamp(a.checked_out)}</small></div>`).join('')||empty('No check-ins recorded.')}<h4>Reports (${r.reports.length})</h4>${r.reports.map(x=>`<div class="incident"><b>${esc(x.author||'Deleted account')} · ${stamp(x.created_at)}</b><p class="pre">${esc(x.description)}</p><small>Checked in at report time: ${names(x.present)}</small><small>Expected: ${names(x.expected)}</small>${x.has_photo?button('studioPhoto:'+x.id,'View photo'):''}</div>`).join('')||empty('No incidents reported.')}</article>`).join('')||empty('No studio bookings match this selection.');
 }
 export async function loadHistory(D,api,force=false){
  resetStudioAnalytics(D);const key=D.user.id+':'+[...selected].sort().join(',');

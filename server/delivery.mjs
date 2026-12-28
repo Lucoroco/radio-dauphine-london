@@ -18,7 +18,7 @@ async function syncCalendar(job) {
     catch(error){ if(![404,410].includes(error.response?.status)) throw error; }
     return;
   }
-  const body={status:'confirmed',summary:'RDL · '+(request.kind==='Appointment'?'Appointment':'Studio recording')+' #'+request.id,visibility:'private',
+  const body={status:'confirmed',summary:'RDL · '+(request.kind==='Appointment'?'Appointment':'Studio recording'),visibility:'private',
     ...(request.kind==='Appointment'?{transparency:'transparent'}:{}),
     start:{dateTime:request.starts.toISOString()},end:{dateTime:request.ends.toISOString()}};
   try { await send('PUT','/'+id,body); }

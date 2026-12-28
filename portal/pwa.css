@@ -19,3 +19,5 @@ body.nav-open .rdl-pwa-card,body:has(dialog[open]) .rdl-pwa-card{visibility:hidd
 @media(max-width:760px){.mast-inner>a.members-dashboard{white-space:nowrap!important;width:auto!important;max-width:none!important;flex:none!important}}
 @media(max-width:370px){.mast-inner{gap:5px!important}.mast-brand-group{gap:4px!important}.mast .social-links{gap:2px!important}.mast .brand img{max-width:78px!important}.mast .social-icon{width:27px!important}}
 @media(prefers-reduced-motion:no-preference){@keyframes rdl-enter{from{opacity:.82;transform:translateY(3px)}to{opacity:1;transform:none}}body:has(.mast)>main{animation:rdl-enter .16s ease-out}}
+
+#all-pages nav a.members-dashboard{border-radius:22px!important;padding:14px 22px!important;margin:7px 0!important;text-align:center!important;display:block!important;box-sizing:border-box}

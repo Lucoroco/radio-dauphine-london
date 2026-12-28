@@ -115,8 +115,11 @@
         !Element.prototype.animate) return;
     try {
       const internalVisit = document.referrer && new URL(document.referrer).origin === location.origin;
+      const returned=sessionStorage.getItem('rdl-return-from-portal');
+      if(returned){sessionStorage.removeItem('rdl-return-from-portal');sessionStorage.setItem(introKey,'1');return;}
+      if(performance.getEntriesByType('navigation')[0]?.type==='back_forward')return;
       const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-      if (internalVisit && !reload && sessionStorage.getItem(introKey)) return;
+      if (internalVisit && !reload) return;
       sessionStorage.setItem(introKey, '1');
     } catch { /* The animation is still safe if session storage is unavailable. */ }
     const overlay = document.createElement('div');

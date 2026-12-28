@@ -403,3 +403,8 @@ nav.mobile-nav{display:none}
 .chat-peer .avatar{width:32px;height:32px;flex-shrink:0}
 
 .live-banner.upcoming{background:#edf2ff;border-color:#b8c8f4;color:#203e93;box-shadow:none}.live-banner.upcoming .live-info small{color:#334b7f}.live-banner.upcoming .live-wave:before,.live-banner.upcoming .live-wave:after{animation:none;border-color:#a8bae7;opacity:0}.live-banner.upcoming .live-actions:empty{display:none}
+
+.rdl-confirm{max-width:min(420px,calc(100vw - 28px));border:0;border-radius:20px;padding:22px;box-shadow:0 12px 50px #12245644}.rdl-confirm::backdrop{background:#10204755}.rdl-confirm h2{margin-top:0}.rdl-confirm .actions{justify-content:flex-end}
+.report-camera video,.report-camera img{width:100%;max-height:300px;object-fit:contain;background:#eef2f8;border-radius:12px}.report-camera [hidden]{display:none!important}.report-camera .actions{margin-top:10px}.hex-keys{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}.hex-keys .btn{min-width:36px;padding:6px 10px}.calendar-cell>button{overflow-wrap:anywhere;white-space:normal}
+
+.scan-manual{flex-wrap:wrap}.scan-manual .hex-keys{flex-basis:100%}.calendar-cell>button.Confirmed:disabled{opacity:1;color:#113aae}

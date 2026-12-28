@@ -57,7 +57,7 @@ test('portal integration in an isolated local database',{skip:!local},async t=>{
     await denied(perform(head,'decide',decision));
     await perform(president,'decide',decision);
     await denied(perform(president,'decide',decision),409);
-    await denied(run(db=>confirmation(db,head,booking)));
+    assert.equal((await run(db=>confirmation(db,head,booking))).toString('ascii',0,4),'%PDF');
     const pdf=await run(db=>confirmation(db,president,booking));
     assert.equal(pdf.toString('ascii',0,4),'%PDF');
   });
@@ -75,7 +75,7 @@ test('portal integration in an isolated local database',{skip:!local},async t=>{
     await perform(president,'decide',{id:r.id,revision:3,status:'Confirmed'});
     const s=await state(head);
     assert.equal(s.slots[0].status,'Confirmed');
-    assert.deepEqual(Object.keys(s.slots[0]).sort(),['ends','starts','status']);
+    assert.deepEqual(Object.keys(s.slots[0]).sort(),['ends','requester','starts','status']);
     await perform(president,'settings',{opening:'08:00',closing:'22:00',studio:'Studio'});
     await denied(perform(president,'settings',{opening:'12:00',closing:'22:00',studio:'Studio'}),409);
   });

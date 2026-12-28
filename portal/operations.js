@@ -26,8 +26,8 @@ export function scanner(api,refresh){
   stopScanner();
   modal('Scan equipment',`<div class="scan-preview"><video id="asset-video" muted playsinline autoplay aria-label="Equipment QR camera"></video><div class="scan-frame"></div></div>
     <p id="camera-state" role="status">Point the camera at the RDL label.</p><button class="btn primary" id="start-camera" type="button">${qrIcon} Start camera</button>
-    <div class="scan-manual"><label>Or enter the label code<input id="asset-code" placeholder="RDL-…" autocomplete="off" autocapitalize="characters" maxlength="28"></label>
-    <button class="btn" type="button" id="lookup-asset">Look up</button></div><p class="error" id="asset-error" role="alert"></p>`);
+    <div class="scan-manual"><label>Or enter the label code<input id="asset-code" placeholder="Enter code" inputmode="numeric" autocomplete="off" autocapitalize="characters" maxlength="28"></label>
+    <button class="btn" type="button" id="lookup-asset">Look up</button><div class="hex-keys" aria-label="Letters for printed equipment codes"><button type="button" class="btn" data-hex="A">A</button><button type="button" class="btn" data-hex="B">B</button><button type="button" class="btn" data-hex="C">C</button><button type="button" class="btn" data-hex="D">D</button><button type="button" class="btn" data-hex="E">E</button><button type="button" class="btn" data-hex="F">F</button></div></div><p class="error" id="asset-error" role="alert"></p>`);
   const error=$('#asset-error'),input=$('#asset-code'),video=$('#asset-video'),start=$('#start-camera'),lookup=$('#lookup-asset');
   let looking=false;
   async function find(code){
@@ -37,6 +37,8 @@ export function scanner(api,refresh){
     catch(e){errorText(error,e);if(video.isConnected)$('#camera-state').textContent='Try scanning again or enter the printed label code.';}
     finally{looking=false;start.disabled=false;lookup.disabled=false;}
   }
+  input.oninput=()=>{const code=input.value.toUpperCase().replace(/^RDL-?/,'').replace(/[^0-9A-F]/g,'').slice(0,24);input.value=code?'RDL-'+code:'';};
+  for(const key of dialog.querySelectorAll('[data-hex]'))key.onclick=()=>{input.value+=key.dataset.hex;input.oninput();input.focus();};
   lookup.onclick=()=>find(input.value);
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find(input.value);}};
   start.onclick=async()=>{

@@ -50,6 +50,9 @@ test('submitting an appointment or studio request sends an in-app receipt only t
    const recipients=writes.filter(w=>w.sql.includes("VALUES('mail'")).map(w=>w.args[0]);
    assert.deepEqual(recipients,[32]);
    assert.ok(writes.some(w=>w.sql.startsWith('INSERT INTO notifications')&&w.args[0]===33));
+   const pushes=writes.filter(w=>w.sql.includes("SELECT 'push'"));
+   assert.ok(pushes.some(w=>w.args[0]===32&&w.args[3].title.includes('approve')));
+   assert.ok(!pushes.some(w=>w.args[0]===33));
   }
  }finally{
   if(originalKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=originalKey;

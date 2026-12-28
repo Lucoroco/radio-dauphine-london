@@ -137,6 +137,15 @@ async function api(data){
 }
 let serial=0,lastRefresh=0,inflight=null;
 const scrollPositions=new Map();
+const desktopLayout=matchMedia('(min-width:981px)');
+// Desktop scroll belongs to the content pane; mobile retains normal page scrolling.
+const contentScroll=()=>desktopLayout.matches&&$('.workspace main')?$('.workspace main').scrollTop:window.scrollY;
+function scrollContent(top){
+ const main=$('.workspace main');
+ if(desktopLayout.matches&&main)main.scrollTo({top,behavior:'instant'});
+ else window.scrollTo({top,behavior:'instant'});
+}
+if('scrollRestoration' in history)history.scrollRestoration='manual';
 function syncState(stale){const el=$('#sync-state');if(el)el.hidden=!stale;}
 const FRESH_MS=10000;
 function refresh(auto=false,force=false){
@@ -217,12 +226,12 @@ function navigate(k,{historyEntry=true}={}){
  if(busy||dialog.open)return false;
  closeMenu();
  if(k!==page){
-   scrollPositions.set(page,window.scrollY);
+   scrollPositions.set(page,contentScroll());
    page=k;
    if(historyEntry)history[history.state?.portalMenu?'replaceState':'pushState'](null,'',navPath(k));
    render(true);
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('.workspace main').animate([{opacity:.76,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:145,easing:'ease-out'});
-   window.scrollTo(0,historyEntry?0:(scrollPositions.get(page)||0));
+   scrollContent(historyEntry?0:(scrollPositions.get(page)||0));
    const main=$('.workspace main');
    main.focus({preventScroll:true});
    const slot=$('.daily .Available:not(.tag)');
@@ -250,7 +259,7 @@ window.addEventListener('popstate',()=>{
  if(!D)return;
  if($('.chat-panel:not([hidden])')){$('.chat-close').click();if(location.pathname===navPath(page))return;}
  if($('aside.expanded')){closeMenu();return;}
- if(history.state?.portalMenu){$('aside').classList.add('expanded');return;}
+ if(history.state?.portalMenu){$('aside').classList.add('expanded');const toggle=$('header [data-act=menu]');if(toggle){toggle.setAttribute('aria-expanded','true');toggle.innerHTML=icon('close');}return;}
  const k=routeOf(new URL(location.href));
  if(k&&allowedRoute(k)){
    if(dialog.open&&!busy&&dialog.dataset.onboarding!=='true'){dialog.close();dialog.innerHTML='';}

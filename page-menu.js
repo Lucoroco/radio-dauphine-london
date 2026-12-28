@@ -80,11 +80,11 @@ async function closeMenu() {
   cancelAnimations();
   if (Element.prototype.animate) {
     const exit = play(panel, fullMotion
-      ? [{transform:startTransform}, {transform:'translateX(100%)'}]
-      : [{opacity:startOpacity}, {opacity:0}], {duration: fullMotion ? 280 : 140, fill:'both'});
+      ? [{transform:startTransform,opacity:startOpacity}, {transform:'translateX(100%)',opacity:0}]
+      : [{opacity:startOpacity}, {opacity:0}], {duration: fullMotion ? 190 : 100, fill:'both', easing:'ease-out'});
     play(bars, fullMotion
       ? [{transform:barsTransform},{transform:'rotate(0deg)'}]
-      : [{opacity:1},{opacity:0}], {duration: fullMotion ? 260 : 140, fill:'both'});
+      : [{opacity:1},{opacity:0}], {duration: fullMotion ? 180 : 100, fill:'both'});
     await Promise.allSettled([exit.finished]);
   }
   menu.close();

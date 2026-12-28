@@ -408,3 +408,31 @@ nav.mobile-nav{display:none}
 .report-camera video,.report-camera img{width:100%;max-height:300px;object-fit:contain;background:#eef2f8;border-radius:12px}.report-camera [hidden]{display:none!important}.report-camera .actions{margin-top:10px}.hex-keys{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}.hex-keys .btn{min-width:36px;padding:6px 10px}.calendar-cell>button{overflow-wrap:anywhere;white-space:normal}
 
 .scan-manual{flex-wrap:wrap}.scan-manual .hex-keys{flex-basis:100%}.calendar-cell>button.Confirmed:disabled{opacity:1;color:#113aae}
+
+/* Independent desktop panes: navigation never follows content scroll. */
+@media screen and (min-width:981px){
+ #app:has(.workspace){height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+ #app:has(.workspace)>:not(.workspace){flex-shrink:0}
+ .workspace{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+ .workspace>aside,.workspace>main{min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
+ .workspace>main{padding-right:10px;scrollbar-gutter:stable}
+ .workspace>aside{scrollbar-gutter:stable}
+}
+/* Toasts are never covered by the message launcher or lower navigation. */
+#toast:not(:empty){z-index:110;pointer-events:none;overflow-wrap:anywhere;max-width:min(94vw,560px)}
+@media(max-width:980px){
+ #toast:not(:empty){bottom:calc(145px + env(safe-area-inset-bottom))}
+ body:has(.chat-panel:not([hidden])) #toast:not(:empty){top:calc(70px + env(safe-area-inset-top));bottom:auto}
+ /* Full-height fixed menu. Fade out instead of abruptly hiding the overlay. */
+ .workspace>aside{display:block;visibility:hidden;opacity:0;pointer-events:none;transform:translateY(-8px);transition:opacity .15s ease-out,transform .15s ease-out,visibility 0s .15s;z-index:60;overscroll-behavior:contain}
+ .workspace>aside.expanded{visibility:visible;opacity:1;pointer-events:auto;transform:none;transition:opacity .19s ease-out,transform .19s ease-out,visibility 0s;animation:none}
+ body:has(aside.expanded) header .compact,.sample:has(aside.expanded) .compact{z-index:61}
+ body:has(aside.expanded) .chat-launch{visibility:hidden}
+ /* Members have fewer sections. Fit the entire menu without a scroll on normal phone screens. */
+ .workspace[data-admin="false"]>aside{padding:calc(54px + env(safe-area-inset-top)) 5% calc(12px + env(safe-area-inset-bottom));overflow-y:auto;scrollbar-width:none;touch-action:pan-y}
+ .workspace[data-admin="false"]>aside nav{padding-bottom:8px;margin-bottom:8px}
+ .workspace[data-admin="false"]>aside small{padding:6px 12px 4px;line-height:1.2}
+ .workspace[data-admin="false"]>aside :is(a,button){min-height:clamp(35px,5.25dvh,44px);padding:4px 12px;margin-bottom:2px;line-height:1.25}
+}
+/* No member-menu scrolling when the content fits; overflow remains reachable at high zoom or in landscape. */
+@media(prefers-reduced-motion:reduce){.workspace>aside{transition:none!important}}

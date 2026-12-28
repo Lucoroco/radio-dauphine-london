@@ -47,6 +47,22 @@ with sync_playwright() as pw:
                 pg.goto(base+'/dashboard')
                 pg.locator('main h1').filter(has_text='Welcome back').wait_for()
                 pg.evaluate("window.originalHeader=document.querySelector('header');window.originalSidebar=document.querySelector('aside')")
+                if not baseline:
+                    if width>=981:
+                        # Make the content deliberately taller, independently of fixture data.
+                        pg.evaluate("const spacer=document.createElement('div');spacer.style.height='1800px';document.querySelector('.workspace main').append(spacer);document.querySelector('.workspace main').scrollTop=450")
+                        sidebar=pg.locator('aside').bounding_box()
+                        assert pg.locator('.workspace main').evaluate('(m)=>m.scrollTop')>0
+                        assert pg.evaluate('window.scrollY')==0
+                        click(pg,'equipment',width)
+                        assert pg.locator('aside').bounding_box()==sidebar
+                        assert pg.locator('.workspace main').evaluate('(m)=>m.scrollTop')==0
+                        click(pg,'dashboard',width)
+                    elif member:
+                        pg.locator('header [data-act=menu]').click()
+                        assert pg.locator('aside').evaluate('(a)=>a.scrollHeight<=a.clientHeight+1')
+                        pg.locator('header [data-act=menu]').click()
+                        pg.wait_for_function("!history.state?.portalMenu")
                 times=[]
                 for k in ['bookings','equipment','appointments','requests','notifications','resources']+([] if member else ['admin','settings'])+['dashboard']:
                     times.append(click(pg,k,width))
@@ -55,7 +71,7 @@ with sync_playwright() as pw:
                         assert pg.locator('aside a[aria-current=page]').get_attribute('href')=='/'+k
                         assert pg.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 if not baseline:
-                    assert 1<len(calls)<=len(times)+1,(calls,width,member)
+                    assert 1<len(calls)<=len(times)+3,(calls,width,member)
                     assert len(documents)==1,documents
                     pg.go_back();pg.locator('main h1').filter(has_text='Resources' if member else 'Portal settings').wait_for()
                     pg.go_forward();pg.locator('main h1').filter(has_text='Welcome back').wait_for()

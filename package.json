@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "@vercel/functions": "4.0.8",
+    "@vercel/queue": "^0.12.1",
     "google-auth-library": "^11.4.1",
     "jsqr": "1.4.0",
     "luxon": "^3.7.2",

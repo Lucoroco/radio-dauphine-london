@@ -9,7 +9,7 @@ self.addEventListener('push',event=>{
   event.waitUntil(self.registration.showNotification(
     typeof payload.title==='string'?payload.title.slice(0,100):'Radio Dauphine London',
     {body:typeof payload.body==='string'?payload.body.slice(0,180):'Open RDL to view your update.',
-      icon:'/portal/notification-icon.v1.png',badge:'/portal/notification-badge.v1.png',
+      icon:'/portal/notification-icon.v1.png',badge:'/portal/notification-badge.v2.png',silent:payload.silent===true,
       tag:typeof payload.tag==='string'?payload.tag:'rdl-update',data:{url}}
   ));
 });

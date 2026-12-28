@@ -6,7 +6,10 @@
     {
       "source": "/portal/manifest.webmanifest",
       "headers": [
-        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json; charset=utf-8"
+        }
       ]
     },
     {
@@ -168,6 +171,14 @@
   "functions": {
     "api/portal.mjs": {
       "includeFiles": "{assets/10171a2c5898.png,node_modules/pdfkit/js/data/**}"
+    },
+    "api/studio-reminders.mjs": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "studio-reminders"
+        }
+      ]
     }
   },
   "buildCommand": "node scripts/package-public.mjs",

@@ -56,8 +56,7 @@ test('Android waits for native prompt and then calls it directly from the click'
   assert.match(p.instructions().innerHTML,/Installation requested/);
   assert.ok(p.card(),'acceptance is not confirmation from Android');
   p.events.appinstalled();
-  assert.match(p.card().innerHTML,/RDL is installed/);
-  assert.match(p.card().innerHTML,/Open member dashboard/);
+  assert.equal(p.card(),null);
 });
 test('native prompt rejection is displayed as help, not a dead or hidden button',async()=>{
   const p=page();p.event({prompt:async()=>{throw Error('not available')}});

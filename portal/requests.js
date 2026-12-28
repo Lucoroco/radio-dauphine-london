@@ -15,7 +15,7 @@ export const rows=(requests,msg='No requests yet.')=>requests.length?requests.ma
 export const open=r=>['Pending','Changes requested','Proposed'].includes(r.status);
 export function list(D,which){
  const items=D.requests.filter(r=>!which||r.kind===which).reverse();
- return `${title(which?'Appointments':'Requests',which?button('new:Appointment','Request appointment','primary','plus'):(canRequest(D.user,'Studio')?button('new:Studio','Request studio','primary','plus'):'')+button('new:Street Interview','Request street interviews','primary','plus'))}
+ return `${title(which?'Appointments':'Requests',which?button('new:Appointment','Request appointment','primary','plus'):button('new:Street Interview','Request street interviews','primary','plus'))}
  <div class="filters">${select('scope','View',['All','Awaiting review','My requests','Upcoming','Past'],'All')}
  ${select('state','Status',['Any status',...new Set(items.map(current))])}${which?'':select('kindFilter','Type',['All types',...Object.entries(kindLabel)])}${field('search','Search requests','','search','placeholder="Title, show, member"')}</div><section id="requests">${rows(items)}</section>`;
 }
@@ -188,9 +188,9 @@ export function calendar(D,focus,daily){
  }
 
  const controls=solo('prev','Previous period','back')+button('today','Today')+solo('next','Next period','arrow');
- return title('RDL calendar',(can(D.user,'studio')?button('new:Block','Block time','','lock'):'')+(canRequest(D.user,'Studio')?button('new:Studio','Request studio','primary','plus'):''))+
- `<p>${esc(S.studio)} · London time · <span class="hours">${hh(S.opening)} - ${hh(S.closing)}</span></p><section>
- <div class="row"><div class="actions">${controls}</div><b>${short(dates[0])}${daily?'':' - '+short(dates.at(-1))}</b><div class="actions">${button('toggle',daily?'Week view':'Day view')}</div></div><div class="calendar-tools">${field('calendarDate','Jump to date',focus,'date','')}${canRequest(D.user,'Studio')?button('findSlot','Find next 90 min slot','','time'):''}</div>
+ return title('RDL calendar',(can(D.user,'studio')?button('new:Block','Block time','','lock'):''))+
+ `<div class="studio-logos"><img src="/assets/rdl-nav-270.v1.webp" srcset="/assets/rdl-nav-270.v1.webp 2x, /assets/10171a2c5898.png 4x" alt="Radio Dauphine London"><img src="/portal/ey.webp" alt="EY"></div><section class="studio-calendar">
+ <div class="row"><div class="actions">${controls}</div><b>${short(dates[0])}${daily?'':' - '+short(dates.at(-1))}</b><div class="actions">${button('toggle',daily?'Week view':'Day view')}</div></div><div class="calendar-tools">${field('calendarDate','Jump to date',focus,'date','')}</div>
  <div class="legend">${['Available','Pending','Confirmed','Blocked','Unavailable'].map(status).join('')}<span class="tag meeting-tag">Appointment</span></div>
  <div class="scroll">${table}</div></div></section><section><div class="row"><h2>Confirmed appointments</h2>${button('new:Appointment','Request appointment','','plus')}</div>${rows(meetings,'No confirmed appointments in this period.')}</section><section><h2>Studio requests</h2>${rows(D.requests.filter(r=>['Studio','Block'].includes(r.kind)))}</section>`;
 }

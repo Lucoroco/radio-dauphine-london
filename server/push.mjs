@@ -54,12 +54,13 @@ export async function queuePush(db,person,request,revision,payload,due=null){
     WHERE $5::timestamptz IS NOT NULL OR EXISTS(SELECT 1 FROM push_subscriptions WHERE person=$1)`,[person,request,revision,payload,due]);
 }
 export async function sendPush(job){
+  if(job.payload.expires && job.payload.expires<=Date.now())return;
   // Ignore out-of-date, cancelled and disabled-account events. No customer data
   // is included in private-message or booking previews; only explicitly broadcast announcements show their text.
   const subscriptions=await transaction(async db=>{
     if(job.request && job.revision && !await db.one(
-      'SELECT id FROM requests WHERE id=$1 AND revision=$2 AND ($3::boolean=false OR (status=\'Confirmed\' AND starts>now()))',
-      [job.request,job.revision,!!job.payload.reminder]))return [];
+      'SELECT id FROM requests WHERE id=$1 AND revision=$2 AND ($3::boolean=false OR (status=\'Confirmed\' AND CASE WHEN $4::boolean THEN ends ELSE starts END>now()))',
+      [job.request,job.revision,!!job.payload.reminder,!!job.payload.silent]))return [];
     return db.all(`SELECT s.endpoint,s.p256dh,s.auth,k.public_key,k.private_key FROM push_subscriptions s
       JOIN push_keys k ON k.origin=s.origin JOIN people p ON p.id=s.person
       WHERE s.person=$1 AND p.status='Active' AND NOT p.must_change_password`,
@@ -70,9 +71,9 @@ export async function sendPush(job){
     const sub={endpoint:s.endpoint,keys:{p256dh:s.p256dh,auth:s.auth}};
     if(!validSubscription(sub))return;
     try{
-      await webpush.sendNotification(sub,JSON.stringify({title:job.payload.title,body:job.payload.body,url:job.payload.url,tag:'rdl-'+job.id}),{
+      await webpush.sendNotification(sub,JSON.stringify({title:job.payload.title,body:job.payload.body,url:job.payload.url,silent:!!job.payload.silent,tag:'rdl-'+job.id}),{
         vapidDetails:{subject:'https://rdl-dauphine.com',publicKey:s.public_key,privateKey:s.private_key},
-        TTL:job.payload.ttl===3600?3600:86400,timeout:4500,urgency:'high'
+        TTL:job.payload.expires?Math.max(1,Math.min(900,Math.floor((job.payload.expires-Date.now())/1000))):job.payload.ttl===3600?3600:86400,timeout:4500,urgency:job.payload.silent?'normal':'high'
       });
     }catch(error){
       if([404,410].includes(error.statusCode)) {

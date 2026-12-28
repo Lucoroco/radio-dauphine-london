@@ -11,6 +11,7 @@ function fixture({standalone=false,ios=false,installCard=false,permission='defau
  const notification={permission,requestPermission:async()=>{calls++;notification.permission='granted';return 'granted';}};
  const registration={pushManager:{getSubscription:async()=>null,subscribe:async()=>({toJSON:()=>({endpoint:'test'})})}};
  const document={
+  addEventListener:(k,fn)=>events[k]=fn,removeEventListener:k=>delete events[k],
   querySelector(sel){return sel==='[data-push-state]'?status:sel==='[data-act="enablePush"]'?button:sel==='.rdl-pwa-card'?card:null},
   createElement(tag){type=tag;const fields=new Map();return {className:'',innerHTML:'',setAttribute(){},remove(){if(card===this)card=null},querySelector(sel){if(!fields.has(sel))fields.set(sel,{});return fields.get(sel);}}},
   body:{append(el){card=el}}
@@ -23,29 +24,24 @@ function fixture({standalone=false,ios=false,installCard=false,permission='defau
  const api=async d=>{apiCalls.push(d.action);return d.action==='pushConfig'?{publicKey:'AAAA'}:{ok:true}};
  return {ctx,api,apiCalls,events,notification,getCard:()=>card,removeInstall:()=>{card=null;},calls:()=>calls,type:()=>type,status};
 }
-test('first opening installed app has a visible independent permission card before sign-in',async()=>{
- const p=fixture({standalone:true});
+test('installed mobile app asks natively on the first gesture without a custom prompt',async()=>{
+ for(const ios of [true,false]){
+ const p=fixture({standalone:true,ios});
  await p.ctx.configurePush(null,null,()=>true);
- assert.equal(p.type(),'div'); // sidebar styles must not hide this prompt
- assert.match(p.getCard().innerHTML,/Enable notifications/);
- const tap=p.getCard().querySelector('.rdl-pwa-primary').onclick();
- assert.equal(p.calls(),1); // native permission requested synchronously from tap
- await tap;
- assert.equal(p.getCard(),null);
- assert.deepEqual(p.apiCalls,[]); // no member subscription before login
+ assert.equal(p.getCard(),null);assert.equal(p.calls(),0);
+ p.events.click({isTrusted:true});assert.equal(p.calls(),1);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(p.apiCalls,[]);
  await p.ctx.configurePush(p.api,{id:5},()=>true);
  assert.deepEqual(p.apiCalls,['pushConfig','subscribePush']);
- assert.match(p.status.textContent,/active on this device/);
+ }
 });
-test('browser install card can finish before notification offer, and iOS requires the installed app',async()=>{
- const p=fixture({installCard:true});
- await p.ctx.configurePush(p.api,{id:5},()=>true);
- assert.ok(p.getCard().install);
- p.removeInstall();
- await p.ctx.configurePush(p.api,{id:5},()=>true);
- assert.match(p.getCard().innerHTML,/Enable notifications/);
- const safari=fixture({ios:true});
- await safari.ctx.configurePush(null,null,()=>true);
- assert.equal(safari.getCard(),null);
+test('desktop and ordinary browser visits do not trigger a permission offer',async()=>{
+ for(const standalone of [true,false]){
+  const p=fixture({standalone});p.ctx.navigator.userAgent='Desktop Chrome';
+  await p.ctx.configurePush(p.api,{id:5},()=>true);
+  assert.equal(p.getCard(),null);assert.equal(p.events.click,undefined);assert.equal(p.calls(),0);
+ }
+ const safari=fixture({ios:true});await safari.ctx.configurePush(null,null,()=>true);
  assert.match(safari.status.textContent,/Home Screen/);
 });

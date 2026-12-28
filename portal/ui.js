@@ -20,7 +20,7 @@ const paths={
   download:'M4 17v4h16v-4M12 3v13l-5-5m5 5 5-5'
 };
 export const icon=k=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
-export const logo=`<a href="/" class="logo"><img src="/assets/rdl-nav-270.v1.webp" alt="Radio Dauphine London home"></a>`;
+export const logo=`<a href="/" class="logo"><img src="/assets/rdl-nav-270.v1.webp" srcset="/assets/rdl-nav-270.v1.webp 2x, /assets/10171a2c5898.png 4x" alt="Radio Dauphine London home"></a>`;
 export const london=(date,opts)=>new Date(date).toLocaleString('en-GB',{...opts,timeZone:'Europe/London'});
 export const day=d=>london(d,{year:'numeric',month:'2-digit',day:'2-digit'}).split('/').reverse().join('-');
 export const time=d=>london(d,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});

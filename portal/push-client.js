@@ -1,3 +1,4 @@
+let nativeListener=null;
 let bound=null,card=null,boot=null,owner=null,state='idle',permissionPending=false;
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const ios=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -13,7 +14,7 @@ function updateUI(){
 }
 function setState(next){state=next;updateUI();}
 function removeCard(){const had=!!card;card?.remove();card=null;if(had)window.dispatchEvent(new Event('rdl:push-card-closed'));}
-export function clearPushPrompt(){card?.remove();card=null;bound=null;owner=null;boot=null;state='idle';}
+export function clearPushPrompt(){if(nativeListener){document.removeEventListener("click",nativeListener,true);nativeListener=null;}card?.remove();card=null;bound=null;owner=null;boot=null;state='idle';}
 function availability(){
  if(ios()&&!standalone())return 'ios';
  if(!supported())return 'unsupported';
@@ -45,15 +46,19 @@ export async function configurePush(api,user,isCurrent,force=false){
  if(Notification.permission!=='granted'){
    if(permissionPending){setState('connecting');return;}
    setState('ready');
-   if(card||document.querySelector('.rdl-pwa-card'))return;
-   const dismissedKey='rdl-push-dismissed-v3-'+uid+'-'+(standalone()?'app':'browser');
-   try{if(sessionStorage.getItem(dismissedKey))return;}catch{}
-   card=document.createElement('div');card.className='rdl-pwa-card rdl-push-card';card.setAttribute('aria-label','Activate notifications');
-   card.innerHTML='<div class="rdl-pwa-head"><img src="/portal/icon-192.png" alt=""><strong>Enable RDL notifications</strong></div><p>Receive new messages, announcements and booking updates even when RDL is closed. Tap below, then choose Allow in your browser or phone.</p><button type="button" class="rdl-pwa-primary">Enable notifications</button><button type="button" class="rdl-pwa-secondary">Not now</button><p class="rdl-pwa-status" role="status" hidden></p>';
-   const el=card;
-   el.querySelector('.rdl-pwa-secondary').onclick=()=>{try{sessionStorage.setItem(dismissedKey,'1');}catch{} removeCard();};
-   el.querySelector('.rdl-pwa-primary').onclick=()=>activatePush(api,user,isCurrent);
-   document.body.append(el);return;
+   if(!standalone()||!(ios()||/Android|Mobile/i.test(navigator.userAgent)))return;
+   const key='rdl-native-permission-v1';
+   try{if(sessionStorage.getItem(key))return;}catch{}
+   if(!nativeListener){
+     nativeListener=event=>{
+       if(!event.isTrusted||event.target?.closest?.('[data-act="logout"]'))return;
+       document.removeEventListener('click',nativeListener,true);nativeListener=null;
+       try{sessionStorage.setItem(key,'1');}catch{}
+       if(isCurrent()&&standalone()&&Notification.permission==='default')activatePush(api,user,isCurrent);
+     };
+     document.addEventListener('click',nativeListener,true);
+   }
+   return;
  }
  if(!user){removeCard();setState('guest');return;}
  if(state==='error'&&!force){updateUI();return;}

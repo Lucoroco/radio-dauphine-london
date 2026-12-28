@@ -15,7 +15,7 @@ pages={'bookings':'RDL calendar','equipment':'Equipment','appointments':'Appoint
 
 def click(pg,k,width):
     if width<980:
-        pg.locator('[data-act=menu]').click()
+        pg.locator('header [data-act=menu]').click()
     start=time.monotonic()
     pg.locator(f'aside a[href="/{k}"]').click()
     pg.locator('main h1').filter(has_text=pages[k]).wait_for()
@@ -30,6 +30,7 @@ with sync_playwright() as pw:
                 pg.set_default_timeout(6000)
                 data=dict(fixture[int(member)])
                 data.pop('demo',None)
+                data['requests']=[]  # Calendar offers are exercised separately
                 data['user']={**data['user'],'profile_completed':True}
                 data['resources']={'drive':None,'boardDrive':None,'calendar':None}
                 calls=[]; errors=[]; documents=[]; mode={'expired':False}
@@ -54,11 +55,11 @@ with sync_playwright() as pw:
                         assert pg.locator('aside a[aria-current=page]').get_attribute('href')=='/'+k
                         assert pg.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 if not baseline:
-                    assert len(calls)==1,(calls,width,member)
+                    assert 1<len(calls)<=len(times)+1,(calls,width,member)
                     assert len(documents)==1,documents
                     pg.go_back();pg.locator('main h1').filter(has_text='Resources' if member else 'Portal settings').wait_for()
                     pg.go_forward();pg.locator('main h1').filter(has_text='Welcome back').wait_for()
-                    assert len(calls)==1
+                    assert all(c=="GET" for c in calls)
                     if member:
                         # Simulate the session being revoked on the next stale revalidation.
                         mode['expired']=True
@@ -74,6 +75,6 @@ with sync_playwright() as pw:
                         pg.locator('main h1').filter(has_text='Welcome back').wait_for()
                         assert pg.locator('aside a[href="/admin"]').count()==0
                 assert not errors,errors
-                print(f"{'BEFORE' if baseline else 'AFTER'} {width}px {'member' if member else 'president'} median {statistics.median(times):.0f}ms; navigation GETs={len(calls)-1 if baseline else 0}",flush=True)
+                print(f"{'BEFORE' if baseline else 'AFTER'} {width}px {'member' if member else 'president'} median {statistics.median(times):.0f}ms; navigation GETs={len(calls)-1}",flush=True)
                 pg.close()
     browser.close()

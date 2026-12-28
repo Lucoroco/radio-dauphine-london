@@ -95,3 +95,13 @@ test('notification taps launch the application when an existing client cannot na
     assert.deepEqual(calls,['https://rdl.example/dashboard?chat=1']);
   }
 });
+import {reminders} from '../server/studio-reminders.mjs';
+test('studio alerts skip past deadlines and expire before the next reminder',()=>{
+ const start=Date.UTC(2027,1,1,10),end=start+5400000;
+ const alerts=reminders(start,end,start-90000000);
+ assert.deepEqual(alerts.map(x=>+x.due),[start-86400000,start-3600000,end-600000]);
+ assert.ok(alerts.slice(0,2).every(x=>x.payload.body.includes('check in')));
+ assert.equal(alerts[2].payload.silent,true);
+ assert.equal(reminders(start,end,start-2000).length,1);
+ assert.equal(reminders(start,end,end).length,0);
+});

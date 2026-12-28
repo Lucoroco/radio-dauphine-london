@@ -16,7 +16,7 @@ export function groupsView(D){
  const cards=groups.map(g=>{
    const records=D.requests.filter(r=>r.details.group===g&&match(r));
    return '<section><div class="row"><h2>'+esc(g)+'</h2>'+status(u.shows.includes(g)?'Show':'Division')+'</div><p>'+esc(u.position||u.roles.join(' · '))+'</p><div class="actions">'+
-     (canRequest(u,'Studio')?button('groupStudio:'+groups.indexOf(g),'Request studio','primary','mic'):'')+button('groupRequests:'+groups.indexOf(g),'View requests','','requests')+'</div><h3 class="subheading">Upcoming sessions</h3>'+rows(upcoming(records).slice(0,5),'No confirmed sessions for this workspace.')+'</section>';
+     (canRequest(u,'Studio')?button('groupStudio:'+groups.indexOf(g),'View calendar','primary','mic'):'')+button('groupRequests:'+groups.indexOf(g),'View requests','','requests')+'</div><h3 class="subheading">Upcoming sessions</h3>'+rows(upcoming(records).slice(0,5),'No confirmed sessions for this workspace.')+'</section>';
  }).join('');
  return title('My team & show')+(cards||'<section>'+empty('No show or division assigned yet. Contact the president to update your profile.')+'</section>')+
   '<p class="muted small-note">Only requests you are authorised to view are shown here. Shared documents remain subject to Google Drive permissions.</p>';
@@ -50,5 +50,5 @@ export function analytics(D){
 export function calendarEvent(r){
  const safe=s=>String(s??'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
  const dt=v=>new Date(v).toISOString().replace(/[-:]|\.\d{3}/g,'');
- return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RDL//Members Portal//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT','UID:rdl-request-'+r.id+'@rdl-dauphine.com','DTSTAMP:'+dt(Date.now()),'DTSTART:'+dt(r.starts),'DTEND:'+dt(r.ends),'SUMMARY:'+safe('RDL · '+(r.details.title||r.kind)),'DESCRIPTION:'+safe('Confirmed RDL '+r.kind+' · London time'),'STATUS:CONFIRMED','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+ return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RDL//Members Portal//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT','UID:rdl-request-'+r.id+'@rdl-dauphine.com','DTSTAMP:'+dt(Date.now()),'DTSTART:'+dt(r.starts),'DTEND:'+dt(r.ends),'SUMMARY:'+safe('RDL · '+(r.details.title||r.kind)),'DESCRIPTION:'+safe('Confirmed RDL '+r.kind+' · London time'+(r.kind==='Studio'?' · Check in on arrival. Tidy up before leaving.':'')),'STATUS:CONFIRMED','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 }

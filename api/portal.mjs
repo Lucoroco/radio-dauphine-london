@@ -65,6 +65,8 @@ export default async function handle(req,res){
       return json({message:'Invitation email accepted for delivery.'});
     }
     if(['request','decide','emailMember','retryDelivery','announce','chatSend','assetReport'].includes(data.action)) {
+      if(process.env.VERCEL==='1'&&result.kind==='Studio'&&result.status==='Confirmed')
+        waitUntil(import('../server/studio-reminders.mjs').then(m=>m.scheduleWakeups(result.id)).catch(err=>console.error('Studio timer unavailable',err.name,err.statusCode)));
       const task=import('../server/delivery.mjs').then(({deliver})=>deliver(result.id&&['request','decide'].includes(data.action)?result.id:null,data.action==='retryDelivery')).catch(()=>console.warn('Pending delivery will be retried.'));
       // Delivery is durable and must not postpone the request completion animation.
       if(process.env.VERCEL==='1')waitUntil(task);else await task;

@@ -55,19 +55,31 @@
   });
   window.addEventListener('appinstalled',()=>{
     dismiss();deferred=null;
-    // The portal itself handles its own prompt; after installation from the public
-    // site, present a direct route to the new member app for permission setup.
-    if(!document.querySelector('#app')&&!document.querySelector('.rdl-pwa-card')&&mobile()){
-      const notice=document.createElement('div');notice.className='rdl-pwa-card rdl-push-card';
-      notice.setAttribute('aria-label','Enable RDL notifications');
-      notice.innerHTML='<div class="rdl-pwa-head"><img src="/portal/icon-192.png" alt=""><strong>RDL is installed</strong></div><p>Open your member dashboard and allow notifications to receive new messages and announcements.</p><button type="button" class="rdl-pwa-primary">Open member dashboard</button><button type="button" class="rdl-pwa-secondary">Later</button>';
-      notice.querySelector('.rdl-pwa-primary').onclick=()=>location.assign('/dashboard');
-      notice.querySelector('.rdl-pwa-secondary').onclick=()=>notice.remove();
-      document.body.append(notice);
+    if(android&&mobile()&&'Notification' in window&&Notification.permission==='default'){
+      Notification.requestPermission().then(()=>window.dispatchEvent(new Event('rdl:push-card-closed'))).catch(()=>{});
     }
   });
   window.addEventListener('rdl:push-card-closed',()=>{if(!standalone())show();});
   if('serviceWorker' in navigator&&window.isSecureContext)
     navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(error=>console.warn('RDL service worker could not register',error?.name||'Error'));
   if(mobile()&&!standalone())timer=setTimeout(show,1800);
+})();
+
+(()=>{
+ if(typeof MutationObserver==='undefined')return;
+ const link=document.querySelector('.mast-inner > .members-dashboard');
+ if(!link)return;
+ const media=matchMedia('(max-width: 760px)');
+ const logo=document.querySelector(".mast .brand img");
+ if(logo?.srcset&&!logo.srcset.includes("534w"))logo.srcset+=", /assets/10171a2c5898.png 534w";
+ const label=()=>{link.textContent=media.matches?'Dashboard':'Members Dashboard';};
+ label();media.addEventListener?.('change',label);
+ const menu=document.querySelector('#all-pages');
+ if(!menu)return;
+ new MutationObserver(()=>{
+   if(menu.open&&!history.state?.rdlMenu)history.pushState({rdlMenu:true},'',location.href);
+   else if(!menu.open&&history.state?.rdlMenu)history.back();
+ }).observe(menu,{attributes:true,attributeFilter:['open']});
+ window.addEventListener('popstate',()=>{if(menu.open&&!history.state?.rdlMenu)menu.querySelector('button').click();});
+ window.addEventListener('pageshow',()=>{if(history.state?.rdlMenu&&!menu.open)history.replaceState(null,'',location.href);});
 })();

@@ -95,10 +95,10 @@ async function claim(requestId=null, retry=false, scheduled=false){
         [job.person,job.request,{message:'Upcoming studio booking #'+job.request+' · check your recording time'}]);
     }
     return db.all(`UPDATE jobs SET leased_until=now()+interval '2 minutes' WHERE id IN (
-      SELECT id FROM jobs j WHERE (due<=now() OR ($5 AND kind='push' AND payload->>'reminder'='true' AND due<=now()+interval '12 hours') OR ($4 AND kind<>'reminder' AND NOT (kind='push' AND COALESCE(payload->>'reminder','false')='true'))) AND kind<>'reminder' AND (leased_until IS NULL OR leased_until<now())
+      SELECT id FROM jobs j WHERE (due<=now() OR ($4 AND kind<>'reminder' AND NOT (kind='push' AND COALESCE(payload->>'reminder','false')='true'))) AND kind<>'reminder' AND (leased_until IS NULL OR leased_until<now())
         AND ((kind='push' AND attempts<8) OR (kind='calendar' AND $2) OR (kind IN ('mail','direct') AND $3))
         AND (kind<>'calendar' OR NOT EXISTS (SELECT 1 FROM jobs older WHERE older.kind='calendar' AND older.request=j.request AND older.id<j.id))
-      ORDER BY (j.request IS NOT DISTINCT FROM $1::int) DESC,id LIMIT 50 FOR UPDATE SKIP LOCKED) RETURNING *`,[requestId,calendarReady,mailReady,retry,scheduled]);
+      ORDER BY (j.request IS NOT DISTINCT FROM $1::int) DESC,id LIMIT 50 FOR UPDATE SKIP LOCKED) RETURNING *`,[requestId,calendarReady,mailReady,retry]);
   });
 }
 export async function deliver(requestId=null,retry=false,scheduled=false){

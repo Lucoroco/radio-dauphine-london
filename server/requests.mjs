@@ -1,3 +1,4 @@
+import {reminders} from './studio-reminders.mjs';
 import {queuePush,pushCopy} from './push.mjs';
 import {DateTime} from 'luxon';
 import {check} from './db.mjs';
@@ -189,8 +190,8 @@ export async function schedule(db,user,data) {
       await db.all(`INSERT INTO notifications(person,request,message,created_at)
         VALUES($1,$2,$3,$4::timestamptz-interval '24 hours')`,
         [row.owner,saved.id,'Recording in 24 hours · '+DateTime.fromJSDate(row.starts,{zone}).toFormat('dd LLL yyyy HH:mm'),row.starts]);
-    if(row.status==='Confirmed' && row.starts>Date.now()+86400000)
-      await queuePush(db,row.owner,saved.id,saved.revision,{...pushCopy('Studio','Confirmed',true),reminder:true},new Date(+row.starts-86400000));
+    if(row.status==='Confirmed')for(const {payload,due} of reminders(row.starts,row.ends))
+      await queuePush(db,row.owner,saved.id,saved.revision,payload,due);
     if(process.env.MAIL_FROM && process.env.RESEND_API_KEY && row.status==='Confirmed' && row.starts>Date.now()+86400000)
       await db.all(`INSERT INTO jobs(kind,request,revision,person,due) VALUES('reminder',$1,$2,$3,$4::timestamptz-interval '24 hours')`,
         [saved.id,saved.revision,row.owner,row.starts]);

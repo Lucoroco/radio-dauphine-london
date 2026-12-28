@@ -25,7 +25,7 @@ export default async function handle(req,res){
   }
   try {
     const preview = process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='portal-preview';
-    const hosts=[process.env.VERCEL_BRANCH_URL,process.env.VERCEL_URL,'rdl-dauphine.co.uk'].filter(Boolean);
+    const hosts=[process.env.VERCEL_BRANCH_URL,process.env.VERCEL_URL,'rdl-dauphine.co.uk','www.rdl-dauphine.co.uk'].filter(Boolean);
     const origin=preview && hosts.includes(req.headers.host) ? 'https://'+req.headers.host : process.env.PORTAL_ORIGIN;
     check(origin && process.env.DATABASE_URL,'Member access is awaiting database setup.',503);
     const url=new URL(req.url,origin);

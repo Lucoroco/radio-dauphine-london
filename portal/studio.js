@@ -3,18 +3,37 @@ import {$,esc,button,modal,form,area,submit,short,time,empty,london} from './ui.
 const stamp=v=>v?london(v,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}):'Not recorded';
 const names=arr=>(arr||[]).map(p=>esc(p.name)+(p.external?' (guest)':'')).join(', ')||'None recorded';
 let current,selected=new Set(),historyKey='',historyData=null,historyError='',loading=null,owner=null;
+// All session times are absolute instants. Only their display is localised.
+export function studioBannerState(r,now=Date.now()){
+ const start=Date.parse(r.starts),end=Date.parse(r.ends);
+ if(!Number.isFinite(start)||!Number.isFinite(end))return null;
+ if(!r.closed_at&&now<start&&start-now<=2*3600000)return {type:'upcoming',minutes:Math.ceil((start-now)/60000)};
+ if(!r.closed_at&&start<=now&&now<end)return {type:'live',minutes:Math.ceil((end-now)/60000)};
+ if(start<=now&&r.checked_in&&!r.checked_out&&now-Date.parse(r.closed_at||r.ends)<86400000)return {type:'ended',minutes:0};
+ return null;
+}
+export function localStudioTimes(r,zone=Intl.DateTimeFormat().resolvedOptions().timeZone){
+ const options={weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'};
+ const fmt=(v,timeZone)=>new Date(v).toLocaleString('en-GB',{...options,timeZone});
+ const londonRange=fmt(r.starts,'Europe/London')+' - '+fmt(r.ends,'Europe/London');
+ const localRange=fmt(r.starts,zone)+' - '+fmt(r.ends,zone);
+ return {london:londonRange,local:localRange===londonRange?'':localRange};
+}
 export function liveBanner(D){
  const main=$('.workspace main');if(!main)return;
  let host=$('#studio-live');if(!host){host=document.createElement('div');host.id='studio-live';main.prepend(host);}
  current=D;
  const now=Date.now();
- const rows=(D.live_sessions||[]).filter(r=>Date.parse(r.starts)<=now&&((!r.closed_at&&Date.parse(r.ends)>now)||r.checked_in&&!r.checked_out&&now-Date.parse(r.closed_at||r.ends)<86400000));
- const signature=JSON.stringify(rows.map(r=>[r.id,r.title,r.checked_in,r.checked_out,r.ends,r.closed_at,Math.max(0,Math.ceil((Date.parse(r.ends)-now)/60000))]));
+ const rows=(D.live_sessions||[]).map(r=>({r,state:studioBannerState(r,now)})).filter(x=>x.state);
+ const signature=JSON.stringify(rows.map(({r,state})=>[r.id,r.title,r.checked_in,r.checked_out,r.starts,r.ends,r.closed_at,state]));
  if(host.dataset.signature===signature)return;
  host.dataset.signature=signature;
- host.innerHTML=rows.map(r=>{
-  const min=Math.max(0,Math.ceil((Date.parse(r.ends)-now)/60000)),active=!r.closed_at&&Date.parse(r.ends)>now;
-  return `<section class="live-banner ${min<=10?'ending':''}" aria-label="Studio session"><div class="live-info"><span class="live-wave" aria-hidden="true"><img src="/portal/icon-192.png" alt=""></span><div><strong>${active?'LIVE':'Session ended'} ${active?'· '+min+' min left':''}</strong><b>${esc(r.title||'Studio recording')}</b><small>${r.checked_out?'Checked out at '+time(r.checked_out):r.checked_in?'Checked in at '+time(r.checked_in):'Check in on arrival'}${active&&min<=10?' · Please tidy and release the studio.':''}</small></div></div><div class="live-actions">${active&&!r.checked_in?button('studioCheckin:'+r.id,'Check-in','','check'):''}${r.checked_in&&!r.checked_out?button('studioCheckout:'+r.id,'Check-out','','logout'):''}${active?button('studioReport:'+r.id,'Report'):''}</div></section>`;
+ host.innerHTML=rows.map(({r,state})=>{
+  const min=state.minutes,active=state.type==='live',upcoming=state.type==='upcoming';
+  const times=localStudioTimes(r);
+  const label=upcoming?'UPCOMING · Starts in '+min+' min':active?'LIVE · '+min+' min left':'Session ended';
+  return `<section class="live-banner ${upcoming?'upcoming':active&&min<=10?'ending':''}" aria-label="Studio session"><div class="live-info"><span class="live-wave" aria-hidden="true"><img src="/portal/icon-192.png" alt=""></span><div><strong>${label}</strong><b>${esc(r.title||'Studio recording')}</b><small>${esc(times.london)} London time${times.local?' · '+esc(times.local)+' your device time':''}</small><small>${upcoming?'Check-in opens automatically at the reserved start time.':r.checked_out?'Checked out at '+time(r.checked_out):r.checked_in?'Checked in at '+time(r.checked_in):'Check in on arrival'}${active&&min<=10?' · Please tidy and release the studio.':''}</small></div></div><div class="live-actions">${active&&!r.checked_in?button('studioCheckin:'+r.id,'Check-in','','check'):''}${!upcoming&&r.checked_in&&!r.checked_out?button('studioCheckout:'+r.id,'Check-out','','logout'):''}${active?button('studioReport:'+r.id,'Report'):''}</div></section>`;
+
  }).join('');
 }
 setInterval(()=>{if(current&&$('#studio-live')&&!document.hidden)liveBanner(current)},10000);

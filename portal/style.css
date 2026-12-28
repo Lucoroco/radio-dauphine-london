@@ -401,3 +401,5 @@ nav.mobile-nav{display:none}
 @media(prefers-reduced-motion:reduce){.live-wave:before,.live-wave:after{animation:none}}
 .chat-peer b{display:flex;align-items:center;gap:8px;min-width:0}
 .chat-peer .avatar{width:32px;height:32px;flex-shrink:0}
+
+.live-banner.upcoming{background:#edf2ff;border-color:#b8c8f4;color:#203e93;box-shadow:none}.live-banner.upcoming .live-info small{color:#334b7f}.live-banner.upcoming .live-wave:before,.live-banner.upcoming .live-wave:after{animation:none;border-color:#a8bae7;opacity:0}.live-banner.upcoming .live-actions:empty{display:none}

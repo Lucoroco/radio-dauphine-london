@@ -174,7 +174,7 @@ export function calendar(D,focus,daily){
      busy.set(localKey(day(ms),time(ms)),{status:s.status,starts:new Date(ms).toISOString()});
  }
  const now=localKey(today(),time(Date.now()));
- let table='<div class="calendar '+(daily?'daily':'')+'"><b>Time</b>'+dates.map(d=>`<b class="${d===today()?'today':''}">${london(d+'T12:00Z',{weekday:'short',day:'numeric'})}</b>`).join('');
+ let table='<div class="calendar '+(daily?'daily':'')+'"><b>London time</b>'+dates.map(d=>`<b class="${d===today()?'today':''}">${london(d+'T12:00Z',{weekday:'short',day:'numeric'})}</b>`).join('');
  for(let i=S.opening;i<S.closing;i+=30){
    const t=hh(i);
    table+=`<small>${t}</small>`;
@@ -190,7 +190,7 @@ export function calendar(D,focus,daily){
  const controls=solo('prev','Previous period','back')+button('today','Today')+solo('next','Next period','arrow');
  return title('RDL calendar',(can(D.user,'studio')?button('new:Block','Block time','','lock'):''))+
  `<div class="studio-logos"><img src="/assets/rdl-nav-270.v1.webp" srcset="/assets/rdl-nav-270.v1.webp 2x, /assets/10171a2c5898.png 4x" alt="Radio Dauphine London"><img src="/portal/ey.webp" alt="EY"></div><section class="studio-calendar">
- <div class="row"><div class="actions">${controls}</div><b>${short(dates[0])}${daily?'':' - '+short(dates.at(-1))}</b><div class="actions">${button('toggle',daily?'Week view':'Day view')}</div></div><div class="calendar-tools">${field('calendarDate','Jump to date',focus,'date','')}</div>
+ <div class="row"><div class="actions">${controls}</div><b>${short(dates[0])}${daily?'':' - '+short(dates.at(-1))}</b><div class="actions">${button('toggle',daily?'Week view':'Day view')}</div></div><p class="muted">All studio slots use London time (Europe/London).</p><div class="calendar-tools">${field('calendarDate','Jump to date',focus,'date','')}</div>
  <div class="legend">${['Available','Pending','Confirmed','Blocked','Unavailable'].map(status).join('')}<span class="tag meeting-tag">Appointment</span></div>
  <div class="scroll">${table}</div></div></section><section><div class="row"><h2>Confirmed appointments</h2>${button('new:Appointment','Request appointment','','plus')}</div>${rows(meetings,'No confirmed appointments in this period.')}</section><section><h2>Studio requests</h2>${rows(D.requests.filter(r=>['Studio','Block'].includes(r.kind)))}</section>`;
 }

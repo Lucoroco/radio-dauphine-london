@@ -53,3 +53,23 @@ test('worker handles push and safe same-origin navigation without any private fe
   handlers.notificationclick({notification:{close(){},data:{url:'/appointments'}},waitUntil:p=>pending=p});await pending;
   assert.deepEqual(windows,['https://rdl.example/appointments']);
 });
+test('persistent and flash announcements notify active members; flash does not overwrite dashboard',async()=>{
+ const ops=[];
+ const db={all:async(sql,args)=>ops.push({sql,args}),one:async()=>({members:3,connected:2})};
+ const president={id:1,president:true};
+ await change(db,president,{action:'announce',mode:'persistent',announcement:'Team meeting'},'https://rdl.example','session');
+ assert.match(ops[0].sql,/UPDATE settings/);
+ assert.equal(ops[1].args[0],'Announcement: Team meeting');
+ assert.match(ops[2].sql,/push_subscriptions/);
+ assert.equal(ops[2].args[0].body,'Team meeting');
+ assert.equal(ops[2].args[0].url,'/announcements');
+ ops.length=0;
+ const result=await change(db,president,{action:'announce',mode:'flash',announcement:'Studio open'},'https://rdl.example','session');
+ assert.ok(ops.every(o=>!o.sql.includes('UPDATE settings')));
+ assert.equal(ops[0].args[0],'Flash announcement: Studio open');
+ assert.equal(ops[1].args[0].url,'/notifications');
+ assert.equal(ops[1].args[0].ttl,3600);
+ assert.match(result.message,/3 members, 2 with registered/);
+ await assert.rejects(change(db,president,{action:'announce',mode:'flash',announcement:' '},'https://rdl.example','session'),e=>e.status===400);
+ await assert.rejects(change(db,{id:2,president:false,permissions:[]},{action:'announce',mode:'flash',announcement:'No'},'https://rdl.example','session'),e=>e.status===403);
+});

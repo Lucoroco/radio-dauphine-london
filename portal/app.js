@@ -1,5 +1,5 @@
 import {mountChat,removeChat,scanner,stopScanner,showLabels,showIssues,scanButton} from './operations.js';
-import {configurePush,clearPushPrompt,logoutPush} from './push-client.js';
+import {configurePush,activatePush,clearPushPrompt,logoutPush} from './push-client.js';
 import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,requestReceipt,short,time,today,shift,hh,london} from './ui.js';
 import {rows,open,review,can,canRequest,findSlot,bookingAdvance,calendar,inventory,item,requestForm,participant,updateFields,list,filterRequests,detail,propose} from './requests.js';
 import {profileWizard,profileAction,photoChange,passwordForm,accountModal} from './profile.js';
@@ -48,7 +48,7 @@ function dashboard(){
  const stats=[['requests',p?actionItems.length:pending.length,p?'Awaiting your review':'Pending requests'],['bookings',future.filter(r=>r.kind==='Studio').length,'Upcoming recordings'],['appointments',future.filter(r=>r.kind==='Appointment').length,'Appointments']];
  if(p)stats.unshift(['admin',D.members.length,'Registered members']);
  const note=D.settings.announcement;
- const shortcuts=(!demo?scanButton():'')+(canRequest(u,'Studio')?button('new:Studio','Request studio','primary','mic'):'')+
+ const shortcuts=(!demo?scanButton()+button('openMessages','Messages','','mail'):'')+(canRequest(u,'Studio')?button('new:Studio','Request studio','primary','mic'):'')+
  button('new:Appointment','Request appointment','','appointments')+
  (p?button('announce','Publish announcement','','mail')+button('new:Block','Block studio','','lock')+button('item','Add equipment','','plus'):button('new:Street Interview','Request street interviews','','mic'));
  return `<div class="kicker"><i></i>${p?'President dashboard':'Member dashboard'}</div>
@@ -66,7 +66,6 @@ function dashboard(){
 }
 function render(navigation=false,keepMain=false){
  const u=D.user;
- if(!demo&&!u.must_change_password)configurePush(api,u,()=>D?.user.id===u.id&&!D.user.must_change_password).catch(()=>{});
  if(u.must_change_password){
    removeChat();stopScanner();
    root.innerHTML=head()+`<main class="auth"><div class="credentials"><h2>Choose your new password</h2><p>Your temporary password must be changed before accessing your dashboard.</p>${passwordForm(false)}${button('logout','Sign out')}</div></main>`;
@@ -108,6 +107,7 @@ function render(navigation=false,keepMain=false){
    const content=views[page]();
    if(main.innerHTML!==content||navigation)main.innerHTML=content;
  }
+ if(!demo)configurePush(api,u,()=>D?.user.id===u.id&&!D.user.must_change_password).catch(()=>{});
  if(navigation){
    main.classList.remove('section-enter');
    // Animate just the new content, not the persistent header or sidebar.
@@ -260,7 +260,7 @@ async function save(data){
  ++serial;
  const result=await api(data);
  if(data.action==='signout'){await logoutPush();location.replace('/members');return;}
- if(['login','activate'].includes(data.action)){key=null;location.replace('/dashboard');return;}
+ if(['login','activate'].includes(data.action)){key=null;location.replace(query.has('chat')?'/dashboard?chat=1':'/dashboard');return;}
  dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
  if(data.action==='request'&&['Studio','Appointment','Street Interview'].includes(result.kind)&&result.status==='Pending'){
   requestReceipt(result.kind,!!data.id);
@@ -362,6 +362,8 @@ document.addEventListener('click',async e=>{
    const input=$('[name=invite]');input.select();
    try{await navigator.clipboard.writeText(input.value);$('#copied').textContent='Copied.'}catch{$('#copied').textContent='Copy the selected link manually.'}
   }
+  if(act==='openMessages')return mountChat(api,D.user,D.unread_messages,true);
+  if(act==='enablePush'){const u=D.user;return activatePush(api,u,()=>D?.user.id===u.id&&!D.user.must_change_password);}
   if(act==='scanEquipment')return scanner(api,refresh);
   if(act==='assetLabels')return showLabels(Number(arg),api);
   if(act==='assetIssues')return showIssues(api,refresh);
@@ -390,14 +392,15 @@ document.addEventListener('click',async e=>{
     else date=act==='today'?today():shift(date,(act==='next'?1:-1)*(daily?1:7));
     render();
   }
-  if(act==='announce')modal('Dashboard announcement',form('announce',area('announcement','Leave blank to remove the announcement',D.settings.announcement),submit('Publish update')));
+  if(act==='announce')modal('Dashboard announcement',form('announce','<input type="hidden" name="mode" value="persistent"><p>Publish on the dashboard and notify all active members. The message may appear on their lock screens. Leave blank to remove the current announcement.</p>'+area('announcement','Announcement',D.settings.announcement,'maxlength="1500"'),submit('Publish update')));
+  if(act==='announceFlash')modal('Send a flash announcement',form('announce','<input type="hidden" name="mode" value="flash"><p>Send a phone and inbox notification without changing the dashboard announcement. The message may appear on members’ lock screens.</p>'+area('announcement','Message','','required maxlength="1500"'),submit('Send notification')));
   if(['read','notice'].includes(act)){
     const n=byId(D.notifications,arg);
     if(!demo)await save({action:'read',id:n?.id,seen:act==='notice'||!n?.seen});
     else if(act==='read')throw Error('Preview only. No changes saved.');
     if(act==='notice'){
      const r=byId(D.requests,n.request);
-     if(r)detail(D,r);else navigate(n.request?'requests':'dashboard');
+     if(r)detail(D,r);else if(n.message.startsWith('Announcement: '))navigate('announcements');else if(!n.message.startsWith('Flash announcement: '))navigate(n.request?'requests':'dashboard');
     }
   }
  }catch(e){error(e)}

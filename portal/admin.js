@@ -67,6 +67,6 @@ export function resources(D){
  (D.user.president?'<section><h2>Booking confirmations</h2><p>Select a confirmed recording to generate its PDF.</p>'+rows(D.requests.filter(r=>r.kind==='Studio'&&r.status==='Confirmed'),'No confirmed recordings.')+'</section>':'');
 }
 export function notifications(D){
- return title('Notifications',button('read','Mark all as read','','check'))+'<section>'+(
+ return title('Notifications',button('read','Mark all as read','','check'))+(location.pathname==='/portal/preview.html'?'':'<section><h2>Phone notifications</h2><p data-push-state role="status">Checking this device…</p><button type="button" class="btn primary" data-act="enablePush" hidden>Enable notifications</button></section>')+'<section>'+(
  D.notifications.map(n=>`<div class="entry ${n.seen?'':'fresh'}"><button class="bare stretch" data-act="notice:${n.id}">${esc(n.message)}<small>${short(n.created_at)} · ${time(n.created_at)}</small></button>${button('read:'+n.id,n.seen?'Mark unread':'Mark read')}</div>`).join('')||empty('You’re all caught up.'))+'</section>';
 }

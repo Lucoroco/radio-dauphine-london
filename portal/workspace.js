@@ -23,7 +23,7 @@ export function groupsView(D){
 }
 export function announcementsView(D){
  const s=D.settings;
- return title('Announcements',D.user.president||D.user.permissions.includes('announcements')?button('announce','Edit announcement','primary','mail'):'')+
+ return title('Announcements',D.user.president||D.user.permissions.includes('announcements')?button('announce','Publish announcement','primary','mail')+button('announceFlash','Send notification only','','notifications'):'')+
  '<section><div class="row"><h2>Latest RDL announcement</h2>'+ (s.announcement?status('Current'):'')+'</div>'+
  (s.announcement?'<p class="pre">'+esc(s.announcement)+'</p>':empty('No announcements at the moment.'))+'</section>';
 }

@@ -55,7 +55,7 @@ export async function queuePush(db,person,request,revision,payload,due=null){
 }
 export async function sendPush(job){
   // Ignore out-of-date, cancelled and disabled-account events. No customer data
-  // is included in lock-screen text; the authenticated portal holds details.
+  // is included in private-message or booking previews; only explicitly broadcast announcements show their text.
   const subscriptions=await transaction(async db=>{
     if(job.request && job.revision && !await db.one(
       'SELECT id FROM requests WHERE id=$1 AND revision=$2 AND ($3::boolean=false OR (status=\'Confirmed\' AND starts>now()))',
@@ -72,7 +72,7 @@ export async function sendPush(job){
     try{
       await webpush.sendNotification(sub,JSON.stringify({title:job.payload.title,body:job.payload.body,url:job.payload.url,tag:'rdl-'+job.id}),{
         vapidDetails:{subject:'https://rdl-dauphine.com',publicKey:s.public_key,privateKey:s.private_key},
-        TTL:3600,timeout:4500,urgency:'normal'
+        TTL:job.payload.ttl===3600?3600:86400,timeout:4500,urgency:'high'
       });
     }catch(error){
       if([404,410].includes(error.statusCode)) {

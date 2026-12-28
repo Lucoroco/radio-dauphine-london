@@ -112,14 +112,21 @@ export async function change(db,user,data,origin,key) {
     message='Studio settings saved';
   } else if(action==='announce'){
     check(can(user,'announcements'));
-    const announcement=string(data.announcement,'announcement',1500,false);
-    await db.all('UPDATE settings SET announcement=$1 WHERE id=1',[announcement]);
-    if(announcement) await db.all(`INSERT INTO notifications(person,message) SELECT id,'New announcement on your dashboard'
-      FROM people WHERE status='Active' AND id<>$1`,[user.id]);
-    if(announcement) await db.all(`INSERT INTO jobs(kind,person,payload)
-      SELECT 'push',p.id,$1 FROM people p WHERE p.status='Active' AND p.id<>$2
-      AND EXISTS(SELECT 1 FROM push_subscriptions s WHERE s.person=p.id)`,[pushCopy('Announcement'),user.id]);
-    message=announcement?'Announcement published':'Announcement removed';
+    const mode=data.mode||'persistent';
+    check(['persistent','flash'].includes(mode),'Invalid announcement mode.',400);
+    const announcement=string(data.announcement,'announcement',1500,mode==='flash');
+    if(mode==='persistent')await db.all('UPDATE settings SET announcement=$1 WHERE id=1',[announcement]);
+    if(announcement){
+      const prefix=mode==='flash'?'Flash announcement: ':'Announcement: ';
+      await db.all(`INSERT INTO notifications(person,message) SELECT id,$1 FROM people WHERE status='Active' AND NOT must_change_password`,[prefix+announcement]);
+      // Announcements are explicitly broadcast to all active members. Longer messages remain in the inbox.
+      const copy={...(mode==='flash'?{title:'RDL flash announcement',url:'/notifications',ttl:3600}:pushCopy('Announcement')),body:announcement.length>180?announcement.slice(0,177)+'…':announcement};
+      await db.all(`INSERT INTO jobs(kind,person,payload)
+        SELECT 'push',p.id,$1 FROM people p WHERE p.status='Active' AND NOT p.must_change_password
+        AND EXISTS(SELECT 1 FROM push_subscriptions s WHERE s.person=p.id)`,[copy]);
+      const counts=await db.one(`SELECT count(*)::int AS members,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM push_subscriptions s WHERE s.person=p.id))::int AS connected FROM people p WHERE p.status='Active' AND NOT p.must_change_password`);
+      message=(mode==='flash'?'Flash announcement queued':'Announcement published')+' · '+counts.members+' members, '+counts.connected+' with registered push devices';
+    }else message='Announcement removed';
   } else check(false,'Unknown action.',400);
   await db.all('INSERT INTO activity(actor,message) VALUES($1,$2)',[user.id,message]);
   return {message};

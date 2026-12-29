@@ -440,9 +440,9 @@ nav.mobile-nav{display:none}
 /* RDL logo: crisp square-ended arcs orbit independently of the original wordmark. */
 .logo .rdl-animated-logo{display:block;width:132px;height:auto;flex:none;overflow:visible}
 .rdl-logo-orbit{transform-box:view-box;transform-origin:147px 130.5px;animation:rdl-logo-spin var(--rdl-orbit-period) linear infinite}
-.rdl-logo-outer{--rdl-orbit-period:20s}
-.rdl-logo-middle{--rdl-orbit-period:16s;--rdl-orbit-direction:reverse;animation-direction:reverse}
-.rdl-logo-inner{--rdl-orbit-period:13s}
+.rdl-logo-outer{--rdl-orbit-period:18s}
+.rdl-logo-middle{--rdl-orbit-period:14.5s;--rdl-orbit-direction:reverse;animation-direction:reverse}
+.rdl-logo-inner{--rdl-orbit-period:12s}
 @keyframes rdl-logo-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @media(max-width:980px){.logo .rdl-animated-logo{width:114px}}
 @media(max-width:360px){.logo .rdl-animated-logo{width:106px}}

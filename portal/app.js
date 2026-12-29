@@ -136,9 +136,14 @@ async function api(data){
  }
  if(data&&D&&!['login','activate'].includes(data.action))data={...data,actor:D.user.id};
  const slow=(!D||busy)&&!document.querySelector('.slow-rdl')?setTimeout(showSlow,550):null;
- let res;try{res=await fetch('/api/portal',data?{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
+ // Bound dashboard reads so a broken connection never leaves retry hanging.
+ // Mutations retain their existing handling to avoid ambiguous duplicate submissions.
+ const controller=data?null:new AbortController();
+ const timeout=controller?setTimeout(()=>controller.abort(),15000):null;
+ let res;try{res=await fetch('/api/portal',data?{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store',signal:controller.signal});
  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('The portal is temporarily unavailable.');
- var body=await res.json();}finally{if(slow){clearTimeout(slow);document.querySelector('.slow-rdl')?.remove()}}
+ var body=await res.json();}catch(e){if(controller?.signal.aborted)throw Object.assign(Error('The connection timed out. Please try again.'),{status:408});throw e;}
+ finally{if(timeout)clearTimeout(timeout);if(slow){clearTimeout(slow);document.querySelector('.slow-rdl')?.remove()}}
  if(!res.ok){
    if(res.status===401&&data&&D)login('',true);
    if(res.status===409&&body.error==='Your signed-in account changed. Refresh and try again.'){await refresh();}
@@ -517,7 +522,27 @@ if(demo){
  import('./demo-data.js').then(({sampleWorkspace})=>{D=sampleWorkspace(demoRole==='member');D.demo=true;D.episodes=D.requests.filter(r=>r.kind==='Studio'&&r.status==='Confirmed').map(r=>({...r,stage:0,programme:r.details.group,title:r.details.title,attending:r.owner===D.user.id}));D.ideas=[];render()}).catch(e=>{root.textContent='Preview unavailable.'});
 }
 else if(key)login();
-else {const start=()=>refresh().catch(e=>{if(e.status===401)login();else{root.innerHTML='<main class="auth"><div class="credentials"><h2>Connection unavailable</h2><p>We could not load your workspace. Your session has not been signed out.</p><button class="btn primary" id="retry-load">Try again</button></div></main>';$('#retry-load').onclick=start;}});start();}
+else {
+ let starting=false;
+ const start=async()=>{
+  if(starting)return;
+  starting=true;
+  const retry=$('#retry-load');
+  if(retry){retry.disabled=true;retry.textContent='Connecting…';$('#retry-status').textContent='Checking your connection and loading your workspace.';}
+  try{await refresh();}
+  catch(e){
+   if(e.status===401){login();return;}
+   // A partial render is not a usable workspace. Stop its background refreshes.
+   ++serial;D=null;removeChat();dialog.close();dialog.innerHTML='';
+   const detail=e.status===408?'The connection timed out.':e.status>=500?'The server is temporarily unable to load your workspace.':!navigator.onLine?'Your device is offline.':'We could not load your workspace.';
+   console.warn('RDL workspace load failed',e.status||e.name||'Error');
+   root.innerHTML='<main class="auth"><div class="credentials"><h2>Connection unavailable</h2><p id="retry-status" role="status">'+esc(detail)+' Your session has not been signed out.</p><button class="btn primary" type="button" id="retry-load">Try again</button></div></main>';
+   $('#retry-load').onclick=start;
+  }finally{starting=false;}
+ };
+ window.addEventListener('online',()=>{if($('#retry-load'))start();});
+ start();
+}
 setInterval(()=>{
  backgroundRefresh();
 },15000);

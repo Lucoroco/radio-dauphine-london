@@ -201,3 +201,16 @@ DELETE FROM rdl.reactions WHERE room=key AND post=OLD.id; RETURN OLD; END $$;
 CREATE OR REPLACE TRIGGER clean_post AFTER DELETE ON rdl.direct_messages FOR EACH ROW EXECUTE FUNCTION rdl.clean_post();
 CREATE OR REPLACE TRIGGER clean_group AFTER DELETE ON rdl.group_posts FOR EACH ROW EXECUTE FUNCTION rdl.clean_post();
 
+
+-- The preview app uses a restricted database role. Keep new schema objects accessible
+-- without granting ownership, DDL, or unrelated tables.
+DO $$ BEGIN
+ IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='rdl_preview_app') THEN
+  GRANT SELECT, INSERT, UPDATE ON rdl.productions, rdl.prep, rdl.ideas, rdl.gear_info, rdl.room_state TO rdl_preview_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON rdl.recovery, rdl.message_extras TO rdl_preview_app;
+  GRANT SELECT, INSERT, DELETE ON rdl.reactions TO rdl_preview_app;
+  GRANT SELECT, INSERT ON rdl.channels, rdl.group_posts TO rdl_preview_app;
+  GRANT SELECT ON rdl.roster TO rdl_preview_app;
+  GRANT USAGE ON SEQUENCE rdl.channels_id_seq, rdl.group_posts_id_seq, rdl.ideas_id_seq TO rdl_preview_app;
+ END IF;
+END $$;

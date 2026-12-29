@@ -437,14 +437,15 @@ nav.mobile-nav{display:none}
 /* No member-menu scrolling when the content fits; overflow remains reachable at high zoom or in landscape. */
 @media(prefers-reduced-motion:reduce){.workspace>aside{transition:none!important}}
 
-/* RDL logo: exact original arcs orbit independently; the wordmark is static. */
-.logo .rdl-animated-logo{display:block;width:123px;height:auto;flex:none;overflow:visible}
+/* RDL logo: crisp square-ended arcs orbit independently of the original wordmark. */
+.logo .rdl-animated-logo{display:block;width:132px;height:auto;flex:none;overflow:visible}
 .rdl-logo-orbit{transform-box:view-box;transform-origin:147px 130.5px;animation:rdl-logo-spin var(--rdl-orbit-period) linear infinite}
-.rdl-logo-outer{--rdl-orbit-period:24s}
-.rdl-logo-middle{--rdl-orbit-period:19s;--rdl-orbit-direction:reverse;animation-direction:reverse}
-.rdl-logo-inner{--rdl-orbit-period:15s}
+.rdl-logo-outer{--rdl-orbit-period:22s}
+.rdl-logo-middle{--rdl-orbit-period:17.5s;--rdl-orbit-direction:reverse;animation-direction:reverse}
+.rdl-logo-inner{--rdl-orbit-period:14s}
 @keyframes rdl-logo-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-@media(max-width:980px){.logo .rdl-animated-logo{width:106px}}
+@media(max-width:980px){.logo .rdl-animated-logo{width:114px}}
+@media(max-width:360px){.logo .rdl-animated-logo{width:106px}}
 @media(prefers-reduced-motion:reduce),(update:slow){.rdl-logo-orbit{animation:none!important}}
 
 /* Explicit opt-in; no other animation preferences are overridden by the logo. */

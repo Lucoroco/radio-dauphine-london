@@ -528,6 +528,8 @@ main:has(.studio-calendar) .heading{margin-bottom:8px}
  .studio-calendar .legend .tag{font-family:Arial,sans-serif;font-weight:650;font-size:clamp(8.8px,2.45vw,10.5px);padding:3px 2px}
 }
 @media(max-width:350px){
- .studio-calendar .legend{gap:2px}
- .studio-calendar .legend .tag{padding-inline:1px}
+ .studio-calendar .calendar-today{min-width:54px}
+ .studio-calendar .calendar-navigation .btn{font-size:.77rem;padding-inline:6px}
+ .studio-calendar .legend{gap:1px;margin-inline:-8px}
+ .studio-calendar .legend .tag{font-size:8.6px;padding-inline:1px}
 }

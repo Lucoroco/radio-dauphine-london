@@ -1,3 +1,5 @@
+import {attachTools,bubble} from './chat-tools.js';
+import {compressPhoto} from './photo.js';
 import {avatar} from './ui.js';
 import {$,esc,icon,modal,flash,short,time} from './ui.js';
 const dialog=typeof document==='undefined'?null:$('dialog');
@@ -72,9 +74,12 @@ export function scanner(api,refresh){
 function assetDetails(a,api,refresh){
   const state=a.checkedOut?'Checked out':a.issue?'Problem reported':a.active?'Available':'Inactive';
   modal('Equipment label',`<div class="asset-summary"><span class="disc">${qrIcon}</span><div><h3>${esc(a.name)} · Unit ${a.unit}</h3><small>${esc(a.code)}</small></div><span class="tag">${state}</span></div>
+   ${a.info?.photo?'<img style="width:100%;max-height:200px;object-fit:contain" alt="Equipment" src="'+esc(a.info.photo)+'">':''}
+   ${a.board?'<details><summary>Equipment details</summary><label>Photo<input id="gear-photo" type="file" accept="image/*"></label><label>Purchased<input id="gear-date" type="date" value="'+esc(a.info?.purchased?.slice(0,10)||'')+'"></label><label>Cost (£)<input id="gear-cost" type="number" step=".01" min="0" value="'+esc(a.info?.cost||'')+'"></label><button class="btn" id="gear-save">Save details</button></details>':''}
+   <details><summary>Incident history (${a.issues.length})</summary>${a.issues.map(i=>'<p>'+short(i.created_at)+' · '+(i.resolved_at?'Resolved':'Open')+'<br>'+esc(i.description)+'</p>').join('')}</details>
    ${a.borrower?'<p>Borrowed by '+esc(a.borrower)+'</p>':''}
    ${a.issue?'<p class="notice">A problem has been reported. Check-out is blocked until the equipment team resolves it.</p>':''}
-   ${a.requests.length?`<label>Approved reservation<select id="asset-request">${a.requests.map(r=>`<option value="${r.id}">#${r.id} · ${esc(r.requester)} · ${short(r.starts)} · ${r.collected}/${r.quantity} collected</option>`).join('')}</select></label>`:!a.checkedOut&&!a.issue&&a.active?'<p>No approved reservation in the collection window. Request equipment first.</p>':''}
+   ${a.requests.length?`<label>Approved reservation<select id="asset-request">${a.requests.map(r=>`<option value="${r.id}">#${r.id} · ${esc(r.requester)} · ${short(r.starts)} · Due ${short(r.ends)} ${time(r.ends)} · ${r.collected}/${r.quantity} collected</option>`).join('')}</select></label>`:!a.checkedOut&&!a.issue&&a.active?'<p>No approved reservation in the collection window. Request equipment first.</p>':''}
    <div class="actions"><button type="button" class="btn primary" id="asset-out" ${a.requests.length?'':'disabled'}>Check out</button><button type="button" class="btn" id="asset-in" ${a.allowReturn?'':'disabled'}>Check in</button><button type="button" class="btn" id="asset-report">Report a problem</button></div>
    <div id="asset-report-form" hidden><label>Describe the problem<textarea id="asset-description" maxlength="1200" rows="3" placeholder="Damage, missing accessories, malfunction…"></textarea></label><button type="button" class="btn primary" id="asset-send-report">Submit report</button></div>
    ${a.history?.length?`<details class="asset-history"><summary>Loan history</summary>${a.history.map(h=>`<p><b>${esc(h.borrower)} · #${h.request}</b><small>Out: ${short(h.out_at)} · ${time(h.out_at)}${h.in_at?' / In: '+short(h.in_at)+' · '+time(h.in_at):' · Not returned'}</small></p>`).join('')}</details>`:''}
@@ -85,6 +90,7 @@ function assetDetails(a,api,refresh){
     try{const r=await api({action,code:a.code,...extra});if(!error.isConnected)return;modal('Done',`<div class="asset-done"><span aria-hidden="true">✓</span><h3>${esc(r.message)}</h3></div><button type="button" class="btn primary" id="scan-another">Scan another item</button>`);$('#scan-another').onclick=()=>scanner(api,refresh);refresh().catch(()=>{});}
     catch(e){errorText(error,e);buttons.forEach(b=>b.disabled=false);}finally{busy=false;}
   }
+  if(a.board)$('#gear-save').onclick=async()=>{try{await save('gearSave',{photo:await compressPhoto($('#gear-photo').files[0]),purchased:$('#gear-date').value,cost:$('#gear-cost').value})}catch(e){errorText(error,e)}};
   $('#asset-out').onclick=()=>save('assetCheckout',{request:Number($('#asset-request').value)});
   $('#asset-in').onclick=()=>save('assetCheckin');
   $('#asset-report').onclick=()=>{$('#asset-report-form').hidden=false;$('#asset-description').focus();};
@@ -119,7 +125,7 @@ function makeChat(api,user){
   const dock=document.createElement('div');dock.className='rdl-chat';
   dock.innerHTML=`<button class="chat-launch" type="button" aria-expanded="false">${chatIcon}<span>Messages</span><b hidden class="chat-badge"></b></button>
     <section class="chat-panel" hidden aria-label="Private messages"><div class="chat-head"><strong>Messages</strong><div><button class="chat-enlarge" type="button" aria-label="Expand messages" title="Expand">⤢</button><button class="chat-close" type="button" aria-label="Minimise messages" title="Minimise">−</button></div></div>
-    <div class="chat-layout"><section class="chat-directory"><label class="chat-search"><span class="sr-only">Search members</span><input type="search" placeholder="Find a member"></label><div class="chat-members"></div></section>
+    <div class="chat-layout"><section class="chat-directory"><label class="chat-search"><span class="sr-only">Search members</span><input type="search" placeholder="Find a group or member"></label><div class="chat-members"></div></section>
     <section class="chat-conversation"><div class="chat-peer"><button class="chat-back" type="button" aria-label="Back to members">‹</button><b>Select a member</b></div><button class="chat-older" type="button" hidden>Load earlier messages</button><div class="chat-history" role="log" aria-live="polite"><p class="chat-empty">Choose an active RDL member to start a private conversation.</p></div>
     <div class="chat-compose" hidden><textarea rows="2" maxlength="2000" aria-label="Write a message" placeholder="Write a message…"></textarea><button type="button" class="btn primary">Send</button></div><p class="chat-error" role="status"></p></section></div></section>`;
   document.body.append(dock);
@@ -129,39 +135,42 @@ function makeChat(api,user){
   function setBadge(n){unreadCount=n;badge.textContent=n>99?'99+':n;badge.hidden=!n;launch.setAttribute('aria-label','Messages'+(n?', '+n+' unread':''));}
   function list(){
     const q=el('input').value.trim().toLowerCase();
-    el('.chat-members').innerHTML=members.filter(m=>m.name.toLowerCase().includes(q)).map(m=>`<button type="button" class="chat-member ${peer===m.id?'selected':''}" data-peer="${m.id}">${chatAvatar(m)}<span><b>${esc(m.name)}</b><small>${esc(m.preview||(!m.active?'Account unavailable':m.position||'RDL member'))}</small></span>${m.unread?'<b class="chat-count">'+m.unread+'</b>':''}</button>`).join('')||'<p class="chat-empty">No members found.</p>';
+    const matches=members.filter(m=>m.name.toLowerCase().includes(q));
+    const section=(name,items)=>items.length?'<h4>'+name+'</h4>'+items.map(m=>`<button type="button" class="chat-member ${peer===m.id?'selected':''}" data-peer="${m.id}">${chatAvatar(m)}<span><b>${esc(m.name)}</b><small>${esc(m.id<0?'Group · ':'')}${esc(m.preview||(!m.active?'Account unavailable':m.position||'RDL member'))}</small></span>${m.unread?'<b class="chat-count">'+m.unread+'</b>':''}</button>`).join(''):'';
+    el('.chat-members').innerHTML=section('Unread',matches.filter(m=>m.unread))+section('Groups',matches.filter(m=>!m.unread&&m.id<0))+section('Direct messages',matches.filter(m=>!m.unread&&m.id>0))||'<p class="chat-empty">No matches.</p>';
   }
+  const tools=attachTools(el,api,()=>({peer,members,messages}),force=>{if(force==='search'){sequence++;messages=[];more=false;history.innerHTML=''}update(!!force)},select);
   function showMessages(scrollBottom=false,prepend=false){
     const previous=history.scrollHeight,top=history.scrollTop;
     const near=previous-top-history.clientHeight<60;
-    history.innerHTML=messages.map(m=>`<div class="chat-message ${m.sender===user.id?'mine':''}"><p>${esc(m.body)}</p><small>${short(m.sent_at)} · ${time(m.sent_at)}</small></div>`).join('')||'<p class="chat-empty">Start the conversation with a message.</p>';
+    history.innerHTML=messages.map(m=>bubble(m,user,peer<0)).join('')||'<p class="chat-empty">No messages here yet.</p>';
     el('.chat-older').hidden=!more;
     if(prepend)history.scrollTop=history.scrollHeight-previous+top;
     else if(scrollBottom||near)history.scrollTop=history.scrollHeight;
   }
   async function readVisible(){
-    const last=messages.filter(m=>m.sender===peer).at(-1)?.id;
-    if(last&&last>readThrough&&!document.hidden&&!panel.hidden){const p=peer;await api({action:'chatRead',peer:p,through:last});if(peer===p&&alive){readThrough=last;const m=members.find(x=>x.id===p);if(m){setBadge(Math.max(0,unreadCount-m.unread));m.unread=0;list();}}}
+    const last=messages.filter(m=>m.sender!==user.id).at(-1)?.id;
+    if(!tools.query.value&&last&&last>readThrough&&!document.hidden&&!panel.hidden){const p=peer;await api({action:'chatRead',peer:p,through:last});if(peer===p&&alive){readThrough=last;const m=members.find(x=>x.id===p);if(m){setBadge(Math.max(0,unreadCount-m.unread));m.unread=0;list();}}}
   }
   async function update(force=false){
     if(!alive||panel.hidden||document.hidden||loading)return;
     loading=true;const seq=sequence,p=peer;
     try{
-      const [inbox,thread]=await Promise.all([api({action:'chatIndex'}),p?api({action:'chatThread',peer:p}):null]);
+      const [inbox,thread]=await Promise.all([api({action:'chatIndex'}),p?api({action:'chatThread',search:tools.query.value,peer:p}):null]);
       if(!alive||seq!==sequence||p!==peer||panel.hidden)return;
       if(JSON.stringify(members)!==JSON.stringify(inbox.members)){members=inbox.members;list();}
       setBadge(members.reduce((n,m)=>n+m.unread,0));
-      if(thread){const peerHeader=el('.chat-peer b'),peerMarkup=chatAvatar(thread.person)+esc(thread.person.name);if(peerHeader.innerHTML!==peerMarkup)peerHeader.innerHTML=peerMarkup;el('.chat-compose').hidden=!thread.person.active;
+      if(thread){tools.feedback(thread);const peerHeader=el('.chat-peer b'),peerMarkup=chatAvatar(thread.person)+esc(thread.person.name);if(peerHeader.innerHTML!==peerMarkup)peerHeader.innerHTML=peerMarkup;el('.chat-compose').hidden=!thread.person.active;
         const old=messages;const map=new Map([...old,...thread.messages].map(m=>[m.id,m]));messages=[...map.values()].sort((a,b)=>a.id-b.id);
         if(!old.length)more=thread.more;
         if(force||JSON.stringify(old)!==JSON.stringify(messages))showMessages(force);
         await readVisible();
       }
       el('.chat-error').textContent='';
-    }catch(e){if(alive&&seq===sequence)errorText(el('.chat-error'),e);}finally{loading=false;if(alive&&seq!==sequence&&!panel.hidden)update(true);}
+    }catch(e){if(alive&&seq===sequence){if(e.status===403&&peer<0){messages=[];history.innerHTML='';tools.reset(false);el('.chat-compose').hidden=true}errorText(el('.chat-error'),e)}}finally{loading=false;if(alive&&seq!==sequence&&!panel.hidden)update(true);}
   }
   function select(id){
-    if(peer)drafts.set(peer,text.value);
+    tools.reset(true);if(peer)drafts.set(peer,text.value);
     peer=id;sequence++;messages=[];more=false;readThrough=0;retry=null;text.value=drafts.get(id)||'';
     dock.classList.add('chat-thread-open');history.innerHTML='<p class="chat-empty">Loading conversation…</p>';el('.chat-older').hidden=true;el('.chat-peer b').textContent=members.find(m=>m.id===id)?.name||'Conversation';el('.chat-compose').hidden=true;list();update(true);
   }
@@ -171,22 +180,22 @@ function makeChat(api,user){
   function close(){panel.hidden=true;launch.hidden=false;launch.setAttribute('aria-expanded','false');sequence++;launch.focus();}
   launch.onclick=open;el('.chat-close').onclick=close;
   el('.chat-enlarge').onclick=()=>{const expanded=dock.classList.toggle('chat-expanded');el('.chat-enlarge').setAttribute('aria-label',expanded?'Restore messages':'Expand messages');};
-  el('.chat-back').onclick=()=>{if(peer)drafts.set(peer,text.value);peer=null;sequence++;dock.classList.remove('chat-thread-open');el('.chat-peer b').textContent='Select a member';el('.chat-compose').hidden=true;el('.chat-older').hidden=true;history.innerHTML='<p class="chat-empty">Choose a member.</p>';list();};
+  el('.chat-back').onclick=()=>{tools.reset(true);if(peer)drafts.set(peer,text.value);tools.reset(false);peer=null;sequence++;dock.classList.remove('chat-thread-open');el('.chat-peer b').textContent='Select a member';el('.chat-compose').hidden=true;el('.chat-older').hidden=true;history.innerHTML='<p class="chat-empty">Choose a member.</p>';list();};
   el('input').oninput=list;
   el('.chat-members').onclick=e=>{const b=e.target.closest('[data-peer]');if(b&&!sending)select(Number(b.dataset.peer));};
-  el('.chat-older').onclick=async()=>{const p=peer,seq=sequence,b=el('.chat-older');if(!messages.length)return;b.disabled=true;try{const r=await api({action:'chatThread',peer:p,before:messages[0].id});if(alive&&seq===sequence){messages=[...r.messages,...messages];more=r.more;showMessages(false,true);}}catch(e){errorText(el('.chat-error'),e);}finally{b.disabled=false;}};
+  el('.chat-older').onclick=async()=>{const p=peer,seq=sequence,b=el('.chat-older');if(!messages.length)return;b.disabled=true;try{const r=await api({action:'chatThread',search:tools.query.value,peer:p,before:messages[0].id});if(alive&&seq===sequence){messages=[...r.messages,...messages];more=r.more;showMessages(false,true);}}catch(e){errorText(el('.chat-error'),e);}finally{b.disabled=false;}};
   async function send(){
-    const body=text.value.trim(),p=peer,seq=sequence,b=el('.chat-compose button');
+    const extras=tools.values(),body=text.value.trim()||extras.file?.name,p=peer,seq=sequence,b=el('.chat-compose button.primary');
     if(!body||!p||sending)return;
     sending=true;b.disabled=true;text.disabled=true;
-    const clientId=retry?.peer===p&&retry.body===body?retry.id:crypto.randomUUID();retry={peer:p,body,id:clientId};
-    try{await api({action:'chatSend',peer:p,body,clientId});if(alive&&peer===p){text.value='';drafts.delete(p);retry=null;
+    const clientId=retry?.peer===p&&retry.body===body&&retry.file===extras.file&&retry.reply===extras.reply?retry.id:crypto.randomUUID();retry={peer:p,body,id:clientId,...extras};
+    try{await api({action:'chatSend',peer:p,body,clientId,...extras});if(alive&&peer===p){tools.reset(true);messages=[];text.value='';drafts.delete(p);retry=null;
       // Refresh preceding messages and the just-sent message from durable storage.
       if(loading){sequence++;}else await update(true);}}
-    catch(e){if(alive&&seq===sequence)errorText(el('.chat-error'),e);}finally{sending=false;b.disabled=false;text.disabled=false;if(alive&&peer===p)text.focus();}
+    catch(e){if(alive&&seq===sequence){if(e.status===403&&peer<0){messages=[];history.innerHTML='';tools.reset(false);el('.chat-compose').hidden=true}errorText(el('.chat-error'),e)}}finally{sending=false;b.disabled=false;text.disabled=false;if(alive&&peer===p)text.focus();}
   }
-  el('.chat-compose button').onclick=send;text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}};
-  const timer=setInterval(()=>update(),7000);
+  el('.chat-compose button.primary').onclick=send;text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}};
+  const timer=setInterval(()=>update(),3000);
   const visible=()=>{if(!document.hidden)update();};document.addEventListener('visibilitychange',visible);
   dock.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close();}});
   return {user:user.id,badge:setBadge,open,destroy(){alive=false;clearInterval(timer);document.removeEventListener('visibilitychange',visible);dock.remove();drafts.clear();}};

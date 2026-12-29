@@ -1,3 +1,4 @@
+import {hub,episodes} from './hub.mjs';
 import {driveFolders} from './drive.mjs';
 import {participantSQL,studioAction,studioActions} from './studio.mjs';
 import {operate,operations} from './operations.mjs';
@@ -13,6 +14,9 @@ export async function overview(db,user) {
   // members' private requests or president-only directory/activity data.
   const aggregate=(sql)=>"COALESCE((SELECT json_agg(q) FROM ("+sql+") q),'[]'::json)";
   const snapshot=await db.one(`SELECT
+    ${aggregate(episodes)} AS episodes,
+    ${user.president?aggregate("SELECT * FROM ideas ORDER BY done,created DESC LIMIT 100"):"'[]'::json"} AS ideas,
+    ${user.president?"(SELECT count(*)::int FROM asset_issues WHERE resolved_at IS NULL)":"0"} AS issues,
     ${user.president?aggregate('SELECT '+publicFields+' FROM people WHERE NOT analytics_excluded ORDER BY name'):"'[]'::json"} AS members,
     ${aggregate("SELECT id,name,position FROM people WHERE NOT analytics_excluded AND status='Active' AND (president OR 'Executive Board'=ANY(roles)) ORDER BY president DESC,name")} AS board,
     ${user.president?aggregate('SELECT id FROM people WHERE analytics_excluded'):"'[]'::json"} AS excluded_members,
@@ -35,7 +39,7 @@ export async function overview(db,user) {
       (SELECT count(DISTINCT a.code)::int FROM equipment_assets a JOIN asset_issues i ON i.code=a.code AND i.resolved_at IS NULL
         WHERE a.item=e.id AND a.unit<=e.quantity AND NOT EXISTS(SELECT 1 FROM asset_loans l WHERE l.code=a.code AND l.in_at IS NULL)) AS issue_units
       FROM equipment e WHERE e.active OR $2 ORDER BY e.name`)} AS equipment,
-    (SELECT count(*)::int FROM direct_messages WHERE recipient=$1 AND read_at IS NULL) AS unread_messages,
+    (SELECT count(*)::int FROM direct_messages m JOIN people author ON author.id=m.sender WHERE m.recipient=$1 AND m.read_at IS NULL AND NOT author.analytics_excluded)+(SELECT count(*)::int FROM group_posts g JOIN channels c ON c.id=g.channel JOIN roster t ON t.label=c.label AND t.person=$1 LEFT JOIN room_state z ON z.room='g'||g.channel AND z.person=$1 WHERE g.sender<>$1 AND g.id>coalesce(z.seen,0)) AS unread_messages,
     ${aggregate(`SELECT item,quantity,starts,ends,status FROM requests WHERE kind='Equipment'
       AND status IN ('Pending','Confirmed','Collected') AND (ends>now() OR status='Collected') ORDER BY id`)} AS loans,
     ${aggregate('SELECT * FROM notifications WHERE person=$1 AND created_at<=now() ORDER BY created_at DESC,id DESC LIMIT 200')} AS notifications,
@@ -61,6 +65,12 @@ export async function overview(db,user) {
 export async function change(db,user,data,origin,key,linkOrigin=origin) {
   const action=data.action;
   check(data.actor===undefined || data.actor===user.id,'Your signed-in account changed. Refresh and try again.',409);
+  if(action==='batchInvite'){
+    check(!user.must_change_password&&user.president&&process.env.RESEND_API_KEY&&process.env.MAIL_FROM);
+    const p=await db.one("SELECT email FROM people WHERE id=$1 AND status='Directory' AND NOT president AND NOT analytics_excluded",[data.id]);check(p?.email);
+    const {link}=await manageMember(db,user,{action:'invite',id:data.id},linkOrigin);
+    return {recipient:p.email,invite:link};
+  }
   if(action==='retryDelivery'){check(user.president);return {message:'Delivery retry requested. Check the connection status.'};}
   if(action==='signout'){
     await db.all('DELETE FROM push_subscriptions WHERE person=$1 AND session_token=$2',[user.id,digest(key)]);
@@ -69,6 +79,7 @@ export async function change(db,user,data,origin,key,linkOrigin=origin) {
   }
   if(action==='changePassword')return changeOwnPassword(db,user,data,key);
   check(!user.must_change_password,'Change your temporary password first.',403);
+  if(['prep','stage','driveLink','ideaDone','bulk'].includes(action))return hub(db,user,data);
   if(studioActions.includes(action))return studioAction(db,user,data);
   if(operations.includes(action))return operate(db,user,data);
   if(action==='pushConfig')return pushConfig(db,origin);

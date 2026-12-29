@@ -2,12 +2,12 @@ import {$,esc,icon,button,solo,area,field,check,select,submit,form,modal,status,
 import {rows,can} from './requests.js';
 
 export const roles=['Executive Board','Head of Show','Head of Team','Team Member','Active Member','Community Member'];
-const grants={booking:'Request studio bookings and equipment',studio:'Manage studio requests and blocks',equipment:'Manage equipment loans',announcements:'Publish announcements'};
+const grants={noStudio:'Restrict studio requests (overrides role)',noEquipment:'Restrict equipment requests (overrides role)',requestStudio:'Request studio only',requestEquipment:'Request equipment only',production:'Manage all productions',booking:'Request studio bookings and equipment',studio:'Manage studio requests and blocks',equipment:'Manage equipment loans',announcements:'Publish announcements'};
 const eligible=p=>p.email&&p.roles.length;
 export function directory(D){
  const states=['Active','Invited','Directory','Disabled'];
  const counts=[['Total',D.members.length],...states.map(s=>[s,D.members.filter(p=>p.status===s).length])];
- return title('Members',button('refreshMembers','Refresh','','')+button('member','Add member','primary','plus'))+
+ return title('Members',button('batch','Bulk actions')+button('refreshMembers','Refresh','','')+button('member','Add member','primary','plus'))+
  `<div class="metric-grid member-metrics">${counts.map(([t,n])=>`<div class="metric"><strong>${n}</strong><small>${t}</small></div>`).join('')}</div><div class="filters">${field('q','Search members','','search','placeholder="Name, show, team or email"')}
  ${select('role','Role',['All roles',...roles])}${select('access','Login status',['All accounts','Directory','Invited','Active','Disabled'])}</div>
  <section id="directory">${profiles(D.members)}</section>`;
@@ -30,7 +30,7 @@ export function editMember(p={roles:[],shows:[],teams:[],permissions:[]}){
  modal(p.id?'Edit member':'Add member',form('saveMember:'+(p.id||''),project,submit('Save member')+(!p.id?submit('Save & prepare invitation','invite'):'')));
 }
 export function profile(D,p){
- const actions=button('member:'+p.id,'Edit profile')+
+ const actions=(p.president?'':button('asMember:'+p.id,'View as member'))+button('member:'+p.id,'Edit profile')+
  (p.president?'':(eligible(p)?button('invite:'+p.id,p.status==='Active'?'Send reset link':p.status==='Invited'?'Renew invitation':'Create dashboard','primary','lock'):'')+
  (eligible(p)?button('setTemporaryPassword:'+p.id,'Set temporary password','','lock'):'')+
  (['Active','Invited'].includes(p.status)?button('disable:'+p.id,'Disable account','danger'):'')+

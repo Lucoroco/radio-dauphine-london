@@ -1,8 +1,9 @@
+import {extra,animate,clocks,greet,home} from './hub.js';
 import {configureAudit} from './audit.js';
 import {liveBanner,reportForm,reportPhoto,analyticsScope,resetStudioAnalytics,historySection,toggleFilter,clearFilter,loadHistory} from './studio.js';
 import {mountChat,removeChat,scanner,stopScanner,showLabels,showIssues,scanButton} from './operations.js';
 import {configurePush,activatePush,clearPushPrompt,logoutPush} from './push-client.js';
-import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,askConfirm,requestReceipt,short,time,today,shift,hh,london} from './ui.js';
+import {$,esc,icon,logo,button,solo,field,area,submit,form,modal,status,empty,title,person,avatar,role,flash,askConfirm,requestReceipt,short,time,day,today,shift,hh,london} from './ui.js';
 import {rows,open,review,can,canRequest,findSlot,bookingAdvance,calendar,inventory,item,requestForm,participant,updateFields,list,filterRequests,detail,propose} from './requests.js';
 import {profileWizard,profileAction,photoChange,passwordForm,accountModal} from './profile.js';
 import {pendingReview,upcoming,groupsView,announcementsView,analytics,calendarEvent} from './workspace.js';
@@ -47,34 +48,36 @@ function login(issue='',sessionExpired=false){
  (activation?'<p>Use at least 12 characters. Your link works once.</p>':field('email','Email address','','email','required autocomplete="username"'))+
  field('password',activation?'New password':'Password','','password','required minlength="12" maxlength="256" autocomplete="'+(activation?'new':'current')+'-password"')+
  (activation?field('repeat','Confirm password','','password','required autocomplete="new-password"'):''),
- submit(activation?'Activate account':'Sign in'))}
- <small>Need access or a password reset? Contact the RDL president.</small></div></main>`;
+ submit(activation?'Save password':'Sign in'))}
+ ${activation?'':button('forgot','Forgot password?')}<small>Need access? Contact the RDL president.</small></div></main>`;
  if(!demo)configurePush(null,null,()=>!D).catch(()=>{});
 }
 const tile=(k,copy,t)=>`<a class="tile" href="${navPath(k)}"><span class="disc">${icon(k)}</span><div><h3>${t||routes[k]}</h3><small>${copy}</small></div>${icon('arrow')}</a>`;
-function dashboard(){
+function dashboard(snapshot=D){return dashboardBody(snapshot)}
+function dashboardBody(D){
  const u=D.user,p=u.president,rs=D.requests;
  const future=upcoming(rs.filter(r=>r.kind!=='Block')),pending=rs.filter(r=>r.kind!=='Block'&&open(r));
  const actionItems=p?pending.filter(r=>pendingReview(u,r)):pending.filter(r=>r.owner===u.id||r.host===u.id);
- const ownNext=future.find(r=>r.owner===u.id||r.host===u.id);
+ const ownNext=future.find(r=>r.owner===u.id||r.host===u.id||D.episodes?.some(e=>e.id===r.id&&e.attending));
  const excluded=new Set((D.excluded_members||[]).map(x=>x.id)),included=r=>!excluded.has(r.owner)&&!excluded.has(r.host);
- const stats=[['requests',p?actionItems.filter(included).length:pending.length,p?'Awaiting your review':'Pending requests'],['bookings',future.filter(r=>r.kind==='Studio'&&included(r)).length,'Upcoming recordings'],['appointments',future.filter(r=>r.kind==='Appointment'&&included(r)).length,'Appointments']];
+ const stats=[['requests',actionItems.filter(included).length,p?'Awaiting your review':'Pending requests'],['bookings',future.filter(r=>r.kind==='Studio'&&included(r)).length,'Upcoming recordings'],['appointments',future.filter(r=>r.kind==='Appointment'&&included(r)).length,'Appointments']];
  if(p)stats.unshift(['admin',D.members.length,'Registered members']);
  const note=D.settings.announcement;
  const shortcuts=(!demo?scanButton()+button('openMessages','Messages','','mail'):'')+
  button('new:Appointment','Request appointment','','appointments')+
  (p?button('announce','Publish announcement','','mail')+button('new:Block','Block studio','','lock')+button('item','Add equipment','','plus'):button('new:Street Interview','Request street interviews','','mic'));
  return `<div class="kicker"><i></i>${p?'President dashboard':'Member dashboard'}</div>
- ${title('Welcome back, '+u.name.split(' ')[0]+'.',p?button('member','Add member','','plus'):'')}
+ ${title(greet()+', '+u.name.split(' ')[0]+'.',p?button('member','Add member','','plus'):'')}
  <p class="workspace-subtitle">${esc([role(u),...u.shows,...u.teams].filter(Boolean).join(' · '))}</p>
  ${note?`<p class="notice pre">${esc(note)}</p>`:''}
  <div class="stats ${p?'four':''}">${stats.map(([k,n,t])=>`<a href="${navPath(k)}"><strong>${n}</strong>${t}</a>`).join('')}</div>
- ${p?`<section class="attention"><div class="row"><h2>Requires your attention</h2><a href="${navPath('requests')}">View requests</a></div>${rows(actionItems.slice(0,5),'No requests awaiting your review.')}</section>`:ownNext?`<section class="next-session"><div class="row"><h2>My next session</h2>${status('Confirmed')}</div>${rows([ownNext])}</section>`:''}
+ ${p?`<section class="attention"><div class="row"><h2>Command centre</h2><a href="${navPath('requests')}">View requests</a></div>${rows(actionItems.slice(0,5),'No requests awaiting your review.')}</section>`:ownNext?`<section class="next-session"><div class="row"><h2>My next session</h2>${status('Confirmed')}</div>${rows([ownNext])}${Date.parse(ownNext.starts)>Date.now()?'<small>Starts in <b data-countdown="'+ownNext.starts+'"></b></small>':''}</section>`:''}
+ ${home(D,future,ownNext)}
  <div class="feature"><div><span class="overline">${esc(D.settings.studio)}</span><h2>Studio bookings</h2><a href="${navPath('bookings')}" class="btn">View calendar ${icon('arrow')}</a></div>${wave()}</div>
  <div class="quick-actions"><h2>Quick actions</h2><div class="actions">${shortcuts}</div></div>
  <div class="grid tiles">${tile('equipment','Check availability and loans')+tile('appointments','Meet the Executive Board')+(p?tile('admin','Manage logins and permissions','Members'):tile('groups','Your shows and divisions'))+tile('resources','Shared documents and guidelines')}</div>
  <div class="split"><section><div class="row"><h2>${p?'Recent requests':'My requests'}</h2><a href="${navPath('requests')}">View all</a></div>${rows((p?rs.filter(r=>r.kind!=='Block').slice().sort((a,b)=>Date.parse(b.created_at||b.starts)-Date.parse(a.created_at||a.starts)):actionItems).slice(0,4),'No requests yet.')}</section>
- <section><h2>Upcoming sessions</h2>${rows(future.slice(0,4),'No confirmed sessions yet.')}</section></div>
+ <section><h2>Upcoming sessions</h2>${rows(future.filter(r=>day(r.starts)!==today()&&(p||r!==ownNext)).slice(0,4),'No other confirmed sessions.')}</section></div>
  ${D.notifications.length?`<section><div class="row"><h2>Recent activity</h2><a href="${navPath('notifications')}">View notifications</a></div>${D.notifications.slice(0,3).map(n=>`<button class="entry" data-act="notice:${n.id}"><span class="disc">${icon('notifications')}</span><span class="stretch"><b>${esc(n.message)}</b><small>${short(n.created_at)} · ${time(n.created_at)}</small></span>${!n.seen?status('New'):''}</button>`).join('')}</section>`:''}`;
 }
 function render(navigation=false,keepMain=false){
@@ -120,6 +123,7 @@ function render(navigation=false,keepMain=false){
    const content=views[page]();
    if(main.innerHTML!==content||navigation)main.innerHTML=content;
  }
+ animate(main,navigation||!main.dataset.counted);main.dataset.counted="1";clocks();
  if(!demo){liveBanner(D);if(page==='analytics')loadHistory(D,api,navigation).catch(()=>{});}
  if(!demo)configurePush(api,u,()=>D?.user.id===u.id&&!D.user.must_change_password).catch(()=>{});
 
@@ -131,9 +135,10 @@ async function api(data){
    return D;
  }
  if(data&&D&&!['login','activate'].includes(data.action))data={...data,actor:D.user.id};
- const res=await fetch('/api/portal',data?{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
+ const slow=(!D||busy)&&!document.querySelector('.slow-rdl')?setTimeout(showSlow,550):null;
+ let res;try{res=await fetch('/api/portal',data?{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('The portal is temporarily unavailable.');
- const body=await res.json();
+ var body=await res.json();}finally{if(slow){clearTimeout(slow);document.querySelector('.slow-rdl')?.remove()}}
  if(!res.ok){
    if(res.status===401&&data&&D)login('',true);
    if(res.status===409&&body.error==='Your signed-in account changed. Refresh and try again.'){await refresh();}
@@ -236,7 +241,7 @@ function navigate(k,{historyEntry=true}={}){
    page=k;
    if(historyEntry)history[history.state?.portalMenu?'replaceState':'pushState'](null,'',navPath(k));
    render(true);
-   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('.workspace main').animate([{opacity:.76,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:145,easing:'ease-out'});
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('.workspace main').animate([{opacity:.76,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:150,easing:'ease-out'});
    scrollContent(historyEntry?0:(scrollPositions.get(page)||0));
    const main=$('.workspace main');
    main.focus({preventScroll:true});
@@ -284,6 +289,7 @@ async function save(data){
  const actor=D?.user.id;
  ++serial;
  const result=await api(data);
+ if(data.action==='forgot'){modal('Check your inbox','<p>If this email belongs to an active member, a reset link will be sent. It expires in 30 minutes.</p>'+button('close','Done'));return;}
  if(data.action==='signout'){await logoutPush();location.replace('/members');return;}
  if(['login','activate'].includes(data.action)){key=null;location.replace(afterLogin);return;}
  dialog.close();dialog.innerHTML='';delete dialog.dataset.onboarding;
@@ -296,6 +302,7 @@ async function save(data){
  }
  await refresh();
  if(actor!==undefined&&D?.user.id!==actor)return;
+ if(['driveLink','prep'].includes(data.action)){await extra('episode',data.id,null,D,api,refresh);return}
  if(result.link){
   const reset=result.reset===true;
   const subject=reset?'Reset your RDL password':'Activate your RDL dashboard';
@@ -305,7 +312,7 @@ async function save(data){
     submit('Send email')+button('copyEmail','Copy email','','mail')+button('copy','Copy link'))+'<small id="copied" aria-live="polite"></small>');
  }else if(['saveMember','disable','setTemporaryPassword'].includes(data.action)){
   page='admin';history.replaceState(null,'','/admin');render();profile(D,byId(D.members,result.id));
- }else if(result.message)flash(result.message);
+ }else if(result.message)flash(result.message,true);
 }
 function payload(f,submitter){
  const fd=new FormData(f);
@@ -338,14 +345,43 @@ function payload(f,submitter){
 }
 document.addEventListener('click',e=>{const a=e.target.closest('a[href="/"]');if(a)try{sessionStorage.setItem('rdl-return-from-portal','1');}catch{}},true);
 document.addEventListener('invalid',e=>{e.preventDefault();const f=e.target.form;const out=f?.querySelector('.error');if(out){out.textContent=e.target.validationMessage;out.scrollIntoView({block:'nearest'});}else flash(e.target.validationMessage);},true);
-let busy=false;
+let busy=false,pulsing=false;
+setInterval(async()=>{
+ const n=dialog.querySelector('#presence[data-session]');
+ if(!n?.dataset.session||demo||document.hidden||!dialog.open||busy||pulsing)return;
+ pulsing=true;
+ try{
+  const result=await api({action:'studioPulse',id:Number(n.dataset.session)});
+  if(!n.isConnected||!dialog.open||busy)return;
+  if(result.status!=='Confirmed'||Date.parse(result.ends)<=Date.now()){
+   n.dataset.session='';dialog.close();await refresh();flash('Studio session ended.');return;
+  }
+  n.innerHTML=(result.present||[]).map(p=>'<p>'+esc(p.name)+' · '+(p.left?'Checked out':'In studio')+'</p>').join('')||'<p>Waiting for check-ins</p>';
+ }catch{if(n.isConnected)n.textContent='Attendance unavailable. Reconnecting…'}
+ finally{pulsing=false}
+},12000);
 document.addEventListener('submit',async e=>{
  e.preventDefault();
  if(busy)return;
  if(e.target.dataset.bookingStep!==undefined&&e.target.dataset.bookingStep!=='3'){bookingAdvance(D);return;}
  const label=e.submitter?.textContent;
  try{
-  const data=payload(e.target,e.submitter);
+  let data=payload(e.target,e.submitter);
+  if(data.action==='prep')data.list=[0,1,2].map(i=>!!data['prep'+i]);
+  if(data.action==='bulk'){
+    const ids=new FormData(e.target).getAll('ids').map(Number);
+    if(!ids.length)throw Error('Choose at least one member.');
+    const [field,...bits]=data.assignment.split(':'),value=bits.join(':');
+    if(!await askConfirm((field==='invite'?'Send invitations to eligible accounts':field==='notify'?'Send notification: '+data.notice:data.mode+' '+value)+' · '+ids.length+' selected?'))return;
+    if(field==='invite'){
+      busy=true;let sent=0;
+      for(const p of D.members.filter(p=>ids.includes(p.id)&&p.status==='Directory'&&p.email&&p.roles.length)){
+        try{await api({action:'batchInvite',id:p.id});sent++}catch{}
+      }
+      dialog.close();await refresh();modal('Invitation results','<p>'+sent+' accepted for delivery · '+(ids.length-sent)+' skipped or failed. Check individual accounts before retrying.</p>');return;
+    }
+    data={action:'bulk',field,value,ids,remove:data.mode==='Remove',notice:data.notice};
+  }
   if(data.action==='studioReport'){busy=true;e.submitter.disabled=true;data.photo=reportPhoto(e.target);}
   if(data.status==='Cancelled'&&!await askConfirm('Cancel this request and release its reservation?'))return;
   busy=true;e.submitter.disabled=true;
@@ -358,6 +394,9 @@ document.addEventListener('click',async e=>{
  if(!target||target.disabled||busy)return;
  const [act,arg,val]=target.dataset.act.split(':');
  try{
+  if(['hub','mode','asMember','episode','advance','forgot','ideas','ideaDone','batch'].includes(act)){
+   busy=true;try{await extra(act,arg,val,D,api,async()=>{await refresh();return D},dashboard)}finally{busy=false}return;
+  }
   if(act==='close'){if(dialog.dataset.onboarding==='true'){busy=true;try{await profileAction('profileWizardSkipAll',save)}finally{busy=false}return;}dialog.close();dialog.innerHTML='';if(!demo&&page==='admin')await refresh(true,true);return;}
   if(act==='logout'){if(demo){location.assign('/members');return;} await save({action:'signout'});return;}
   if(act==='menu'){
@@ -468,8 +507,14 @@ if(!demo&&'serviceWorker' in navigator)navigator.serviceWorker.addEventListener(
  if(!query.has('chat'))location.assign('/dashboard?chat=1');
 });
 if(!demo)configureAudit(api,()=>D?.user);
+function showSlow(){
+ const n=document.createElement('div');n.className='slow-rdl';n.setAttribute('role','status');n.setAttribute('aria-label','Loading RDL');
+ n.innerHTML='<svg viewBox="0 0 295 265" width="70" height="66"><circle cx="147" cy="130.5" r="23" fill="#00077a"/>'+logo.match(/<g fill="none"[^]*?<\/g>/)[0]+'</svg>';
+ (dialog.open?dialog:document.body).append(n);
+}
+document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest('.btn.primary,[data-act=studioCheckout],[data-act=studioCheckin]')&&matchMedia('(pointer:coarse) and (prefers-reduced-motion:no-preference)').matches)navigator.vibrate?.(9)},true);
 if(demo){
- import('./demo-data.js').then(({sampleWorkspace})=>{D=sampleWorkspace(demoRole==='member');render()}).catch(e=>{root.textContent='Preview unavailable.'});
+ import('./demo-data.js').then(({sampleWorkspace})=>{D=sampleWorkspace(demoRole==='member');D.demo=true;D.episodes=D.requests.filter(r=>r.kind==='Studio'&&r.status==='Confirmed').map(r=>({...r,stage:0,programme:r.details.group,title:r.details.title,attending:r.owner===D.user.id}));D.ideas=[];render()}).catch(e=>{root.textContent='Preview unavailable.'});
 }
 else if(key)login();
 else {const start=()=>refresh().catch(e=>{if(e.status===401)login();else{root.innerHTML='<main class="auth"><div class="credentials"><h2>Connection unavailable</h2><p>We could not load your workspace. Your session has not been signed out.</p><button class="btn primary" id="retry-load">Try again</button></div></main>';$('#retry-load').onclick=start;}});start();}

@@ -4,8 +4,8 @@ import {$,esc,icon,button,solo,area,field,check,select,submit,form,modal,status,
 export const can=(user,p)=>user.president||user.permissions.includes(p);
 export const review=(u,r)=>u.president||u.id===r.host||((r.kind==='Studio'||r.kind==='Block')&&can(u,'studio'))||(r.kind==='Equipment'&&can(u,'equipment'));
 export const canRequest=(u,kind)=>['Appointment','Street Interview'].includes(kind)||u.president||
-  (kind==='Block'?can(u,'studio'):can(u,kind==='Equipment'?'equipment':'studio')||can(u,'booking')||
-    u.roles.some(r=>['Executive Board','Head of Show'].includes(r)));
+  (kind==='Block'?can(u,'studio'):!can(u,'no'+kind)&&(can(u,kind==='Equipment'?'equipment':'studio')||can(u,'booking')||can(u,'request'+kind)||
+    u.roles.some(r=>['Executive Board','Head of Show'].includes(r))));
 const label=r=>r.details.title||r.equipment||r.kind;
 const kindLabel={Studio:'Studio booking',Block:'Studio block',Appointment:'Appointment',Equipment:'Equipment', 'Street Interview':'Street interviews'};
 const kindIcon={Equipment:'equipment',Studio:'mic',Appointment:'appointments',Block:'lock','Street Interview':'mic'};
@@ -98,7 +98,7 @@ export function requestForm(D,kind,r={},date,start){
  if(!block)body+=area('purpose',meeting?'Reason for meeting':'Purpose',d.purpose,'required');
  const detailsStep=body;
  body+=times;
- if(equipment)body+=`<div class="grid">${field('returnDate','Return date',r.id?day(r.ends):initialDate,'date')+field('returnTime','Return time',r.id?time(r.ends):'17:00','time','required step="1800"')}</div><p id="stock-check" role="status"></p>`;
+ if(equipment)body+=`<div class="grid">${field('returnDate','Return date',r.id?day(r.ends):shift(initialDate,1),'date')+field('returnTime','Return time',r.id?time(r.ends):initialStart,'time','required step="1800"')}</div><small>24 hours recommended · 48 hours maximum from collection.</small><p id="stock-check" role="status"></p>`;
  else {
   body+=`<div class="grid" id="duration">${select('duration','Duration',durations(extended&&studio?150:30,block||extended?S.closing-S.opening:120),length)}<label>End time<output id="end"></output></label></div>`;
   if(studio)body+=check('extended','Request an extended booking',extended)+`<div id="extension" ${extended?'':'hidden'}>${area('extension','Why do you need more than two hours?',d.extension,extended?'required':'')}</div>`;
@@ -135,6 +135,10 @@ export function updateFields(D,change){
  }
  if($('#stock-check')&&f.elements.item&&f.elements.returnDate){
   const item=D.equipment.find(e=>e.id===Number(f.elements.item.value));
+  if(f.dataset.action==='request:Equipment:'&&['date','start'].includes(change)&&f.elements.date.value){
+    f.elements.returnDate.value=shift(f.elements.date.value,1);
+    f.elements.returnTime.value=f.elements.start.value;
+  }
   const from=f.elements.date.value+'T'+f.elements.start.value,to=f.elements.returnDate.value+'T'+f.elements.returnTime.value;
   const local=v=>day(v)+'T'+time(v);
   if(!item||from>=to){$('#stock-check').textContent='Choose a return time after collection.';}

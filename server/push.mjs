@@ -58,6 +58,8 @@ export async function sendPush(job){
   // Ignore out-of-date, cancelled and disabled-account events. No customer data
   // is included in private-message or booking previews; only explicitly broadcast announcements show their text.
   const subscriptions=await transaction(async db=>{
+    if(job.payload.departure&&!await db.one("SELECT 1 FROM studio_attendance WHERE request=$1 AND person=$2 AND checked_out IS NULL",[job.request,job.person]))return [];
+    if(job.payload.loan&&!await db.one("SELECT 1 FROM requests WHERE id=$1 AND owner=$2 AND status='Collected'",[job.request,job.person]))return [];
     if(job.request && job.revision && !await db.one(
       'SELECT id FROM requests WHERE id=$1 AND revision=$2 AND ($3::boolean=false OR (status=\'Confirmed\' AND CASE WHEN $4::boolean THEN ends ELSE starts END>now()))',
       [job.request,job.revision,!!job.payload.reminder,!!job.payload.silent]))return [];

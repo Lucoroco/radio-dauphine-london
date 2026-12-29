@@ -450,3 +450,44 @@ nav.mobile-nav{display:none}
 
 /* Explicit opt-in; no other animation preferences are overridden by the logo. */
 html[data-rdl-logo-motion="full"] .rdl-logo-orbit{animation:rdl-logo-spin var(--rdl-orbit-period) linear infinite var(--rdl-orbit-direction,normal)!important}
+.hub-links,.episode .actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.episode{display:grid;gap:14px;min-width:0;overflow-wrap:anywhere}
+.episode h2,.episode h3,.episode p{margin:0}
+.episode details,.pick-list,dialog article{padding:14px 0;border-top:1px solid var(--line)}
+.episode summary,dialog summary{cursor:pointer;font-weight:650;padding:8px 0}
+.episode .timeline{list-style:none;border:0;padding:0;margin:0;display:grid;gap:0}
+.episode .timeline li{position:relative;padding:6px 6px 6px 30px;color:#58657d;font-size:.92rem}
+.episode .timeline li:before{content:"";position:absolute;left:5px;top:calc(50% - 5px);height:10px;width:10px;border-radius:50%;background:#ccd6e6}
+.episode .timeline .complete:before{background:#158253}
+.episode .timeline .current:before{background:#173ad1;box-shadow:0 0 0 5px #dae4ff}
+.episode .timeline .current{color:#1438c8;font-weight:750}
+.episode-progress{display:block;background:#e8eefb;height:6px;border-radius:6px;margin:9px 0 2px;overflow:hidden}
+.episode-progress i{display:block;height:100%;background:#2146d8;border-radius:inherit;transform-origin:left;animation:hubFill .48s ease-out}
+@keyframes hubFill{from{transform:scaleX(0)}}
+.record-clock{border-radius:18px;background:linear-gradient(120deg,#071458,#143fca);color:white;text-align:center;padding:20px 10px}
+.record-clock small{color:white}.record-clock strong{display:block;font:700 clamp(31px,9vw,54px)/1.3 system-ui;font-variant-numeric:tabular-nums}
+.record-clock:has(.last-ten){background:#a62239}
+.btn:active,.entry:active,.chat-member:active{scale:.98}
+.btn,.entry,.chat-member{transition:scale .12s,background-color .15s}
+.slow-rdl{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:500;background:#ffffffa8}
+.slow-rdl .rdl-logo-outer{--rdl-orbit-period:1.55s}.slow-rdl .rdl-logo-middle{--rdl-orbit-period:1.22s}.slow-rdl .rdl-logo-inner{--rdl-orbit-period:.95s}
+.chat-tools,.thread-tools,.chat-message{overflow-wrap:anywhere;min-width:0}
+.chat-members h4{padding:9px 10px 4px;margin:0;color:#465880;text-transform:uppercase;font-size:.68rem;letter-spacing:.08em}
+.tool-picker,.context{display:flex;gap:5px;align-items:center;flex-wrap:wrap;max-height:142px;overflow:auto;font-size:.85rem}
+.tool-picker:not(:empty),.context:not(:empty),.thread-tools small:not(:empty){padding:8px 10px;display:flex}
+.chat-tools button,.chat-tools label,.chat-message button,.chat-peer .glass,.chat-compose .attach{font:inherit;cursor:pointer;background:#edf2ff;border:0;color:#122d9a;border-radius:10px;max-width:100%;padding:7px;margin:0;overflow-wrap:anywhere}
+.chat-message .more-chat{float:right;font-size:.72rem;margin-left:6px;background:transparent;padding:4px}
+.chat-message blockquote{margin:5px 0;padding-left:9px;border-left:3px solid #879bd9;font-size:.82rem}
+.chat-peer .glass{margin-left:auto;background:none;font-size:23px}
+.thread-tools input{padding:9px;width:100%}.chat-compose .attach{font-size:23px;padding:4px 11px}
+.chat-tools label{display:block}.rdl-chat [hidden]{display:none!important}
+#toast.saved:not(:empty):before{content:'✓';display:inline-grid;place-items:center;background:#b9f4d0;color:#00542a;width:22px;height:22px;border-radius:50%;margin-right:8px;animation:hubFill .18s ease-out}
+@media(prefers-reduced-motion:reduce){.btn:active,.entry:active,.chat-member:active{scale:1}}
+.episode-progress .step-0{width:14.286%}
+.episode-progress .step-1{width:28.571%}
+.episode-progress .step-2{width:42.857%}
+.episode-progress .step-3{width:57.143%}
+.episode-progress .step-4{width:71.429%}
+.episode-progress .step-5{width:85.714%}
+.episode-progress .step-6{width:100.000%}
+.member-preview{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}.member-preview .stats,.member-preview .split,.member-preview .tiles{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}.member-preview h1{font-size:1.55rem}

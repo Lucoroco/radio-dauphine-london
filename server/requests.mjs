@@ -23,8 +23,8 @@ export function count(value,max=10000){
 }
 export const manager=(user,kind)=>user.president || (['Studio','Block','Equipment'].includes(kind) &&
   can(user,kind==='Equipment'?'equipment':'studio'));
-export const canRequest=(user,kind)=>['Appointment','Street Interview'].includes(kind) || manager(user,kind) ||
-   (['Studio','Equipment'].includes(kind) && (can(user,'booking') || user.roles.some(role=>['Executive Board','Head of Show'].includes(role))));
+export const canRequest=(user,kind)=>['Appointment','Street Interview'].includes(kind) || user.president || ((!can(user,'no'+kind)) && (manager(user,kind) ||
+   (['Studio','Equipment'].includes(kind) && (can(user,'booking') || can(user,'request'+kind) || user.roles.some(role=>['Executive Board','Head of Show'].includes(role))))));
 const optional=value=>string(value,'notes',2000,false);
 const minutesOfDay=date=>date.hour*60+date.minute;
 
@@ -70,6 +70,7 @@ async function buildRequest(db,user,data,old) {
   }
   if(kind==='Equipment'){
     clock(data.start);clock(data.returnTime);
+    check(end-start<=48*3600000,'Return equipment within 48 hours.',400);
     item=count(data.item,2147483647);
     quantity=count(data.quantity);
   }
@@ -172,6 +173,7 @@ export async function schedule(db,user,data) {
       ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11),revision=revision+1 WHERE id=$12 RETURNING *`,[...args,old.id])
     : await db.one(`INSERT INTO requests(kind,owner,host,item,quantity,starts,ends,status,details,response,approver)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,args);
+  if(row.kind==='Equipment'&&row.status==='Collected'&&old?.status!=='Collected')await loanAlerts(db,saved);
   const label=(row.details.extension?'Extended studio':row.kind)+' #'+saved.id+' · '+row.status+' · '+
     DateTime.fromJSDate(row.starts,{zone}).toFormat('dd LLL yyyy HH:mm');
   await db.all('INSERT INTO activity(actor,person,request,message) VALUES($1,$2,$3,$4)',[user.id,row.owner,saved.id,label]);
@@ -206,5 +208,13 @@ export async function schedule(db,user,data) {
   if(['Studio','Appointment'].includes(row.kind) && (old?.status==='Confirmed'||row.status==='Confirmed'))
     await db.all("INSERT INTO jobs(kind,request,revision) VALUES('calendar',$1,$2)",[saved.id,saved.revision]);
   await release(db,old);
-  return {id:saved.id,kind:row.kind,status:row.status,message:row.status==='Pending'?'Request submitted for approval.':label};
+  return {wake:row.kind==='Equipment'&&row.status==='Collected'?saved.id:null,id:saved.id,kind:row.kind,status:row.status,message:row.status==='Pending'?'Request submitted for approval.':label};
+}
+
+export async function loanAlerts(db,r){
+ check(+r.ends-Date.now()<=48*3600000 && r.ends>new Date(),'Collect within 48 hours of the agreed return time.',409);
+ for(const [offset,label] of [[-60,'due in 1 hour'],[-15,'due in 15 minutes'],[1,'overdue'],[120,'still overdue']]){
+  const due=+r.ends+offset*60000;
+  if(due>Date.now())await queuePush(db,r.owner,r.id,null,{title:'Equipment '+label,body:'Scan each item to check it back in.',url:'/equipment',loan:true,reminder:true,expires:due+(offset<0?Math.min(-offset,40):90)*60000},new Date(due));
+ }
 }

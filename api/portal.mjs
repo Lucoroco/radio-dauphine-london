@@ -69,7 +69,13 @@ export default async function handle(req,res){
     check(req.method==='POST','Method not allowed.',405);
     check(req.headers.origin===origin && req.headers['content-type']?.split(';')[0]==='application/json');
     const data=req.body;
-    check(data && typeof data.action==='string' && JSON.stringify(data).length<=65536,'Invalid input.',400);
+    check(data && typeof data.action==='string' && JSON.stringify(data).length<=(data.action==='chatSend'?2900000:65536),'Invalid input.',400);
+    if(['forgot','idea'].includes(data.action)){
+      const {intake}=await import('../server/hub.mjs');
+      const send=await intake(data,req.headers['x-vercel-forwarded-for']||req.socket.remoteAddress,canonicalPortalOrigin());
+      if(send)waitUntil(send());
+      return json({ok:true});
+    }
     if(['login','activate'].includes(data.action)){
       const ip=req.headers['x-vercel-forwarded-for']||req.socket.remoteAddress;
       setLogin(res,await signIn(data,ip));
@@ -84,13 +90,14 @@ export default async function handle(req,res){
       return result;
     },!read);
     if(data.action==='signout') setLogin(res,'');else if(key)setLogin(res,key);
-    if(data.action==='sendInvite'){
+    if(['sendInvite','batchInvite'].includes(data.action)){
       const {sendInvitation}=await import('../server/delivery.mjs');
-      check(await sendInvitation(result.recipient,result.invite,{subject:result.subject,text:result.text}),
+      check(await sendInvitation(result.recipient,result.invite,data.action==='batchInvite'?undefined:{subject:result.subject,text:result.text}),
         'Email was not accepted by Resend. Check the RDL email connection and try again. Your draft is still available.',502);
       return json({message:'Invitation email accepted for delivery.'});
     }
-    if(['request','decide','emailMember','retryDelivery','announce','chatSend','assetReport','studioCheckout'].includes(data.action)) {
+    if(process.env.VERCEL==='1'&&result.wake)waitUntil(import('../server/studio-reminders.mjs').then(m=>m.scheduleWakeups(result.wake)).catch(()=>console.warn('Reminder scheduling unavailable')));
+    if(['bulk','request','decide','emailMember','retryDelivery','announce','chatSend','assetReport','studioCheckout'].includes(data.action)) {
       if(process.env.VERCEL==='1'&&result.kind==='Studio'&&result.status==='Confirmed')
         waitUntil(import('../server/studio-reminders.mjs').then(m=>m.scheduleWakeups(result.id)).catch(err=>console.error('Studio timer unavailable',err.name,err.statusCode)));
       const task=import('../server/delivery.mjs').then(({deliver})=>deliver(result.id&&['request','decide','studioCheckout'].includes(data.action)?result.id:null,data.action==='retryDelivery')).catch(()=>console.warn('Pending delivery will be retried.'));

@@ -41,13 +41,18 @@ export async function signIn(data,ip) {
     check(await matches(data.password,existing?.password_hash),'Incorrect email or password.',401);
   }
   return transaction(async ({one,all})=>{
-    const account=invite
+    const recovery=invite&&await one("DELETE FROM recovery WHERE hash=$1 AND expires>now() RETURNING person",[secret]);
+    const account=recovery?await one("UPDATE people SET password_hash=$1,must_change_password=false WHERE id=$2 AND status='Active' RETURNING id",[hash,recovery.person]):invite
       ? await one(`UPDATE people SET password_hash=$1,status='Active',invite_hash=null,invite_until=null,must_change_password=false
         WHERE invite_hash=$2 AND invite_until>now() AND status='Invited' RETURNING id`,[hash,secret])
       : await one("SELECT id FROM people WHERE id=$1 AND email=$2 AND password_hash=$3 AND status='Active'",
           [existing.id,email,existing.password_hash]);
     check(account,'This link or login is no longer valid.',401);
-    if(invite) await all("INSERT INTO activity(actor,person,message) VALUES($1,$1,'Account activated')",[account.id]);
+    if(recovery){
+      await all('DELETE FROM push_subscriptions WHERE person=$1',[account.id]);
+      await all('DELETE FROM sessions WHERE person=$1',[account.id]);
+      await audit({all},account.id,'security','resetPassword');
+    }else if(invite) await all("INSERT INTO activity(actor,person,message) VALUES($1,$1,'Account activated')",[account.id]);
     const key=token();
     await all("INSERT INTO sessions VALUES($1,$2,'infinity')",[digest(key),account.id]);
     await audit({all},account.id,'security',invite?'activate':'login');
@@ -116,7 +121,7 @@ export async function manageMember(db,user,data,origin) {
     const email=data.email ? emailAddress(data.email) : null;
     const position=string(data.position,'position',120,false);
     const roles=list(data.roles,['Executive Board','Head of Show','Head of Team','Team Member','Community Member','Active Member']);
-    const permissions=list(data.permissions,['booking','studio','equipment','announcements']);
+    const permissions=list(data.permissions,['booking','studio','equipment','announcements','requestStudio','requestEquipment','production','noStudio','noEquipment']);
     const teams=list(data.teams), shows=list(data.shows);
     if(profile?.president) check(email===profile.email && roles.includes('Executive Board') && !permissions.length,
       'The president’s login and authority are protected.',400);

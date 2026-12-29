@@ -65,7 +65,8 @@ export const modal=(title,body)=>{
 };
 export const status=s=>`<span class="tag ${esc(s.split(' ')[0])}">${esc(s)}</span>`;
 let timer;
-export function flash(message){
+export function flash(message,saved=false){
+ $('#toast').classList.toggle('saved',saved);
  $('#toast').textContent=message;
  clearTimeout(timer);
  timer=setTimeout(()=>$('#toast').textContent='',3500);

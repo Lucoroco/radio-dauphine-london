@@ -1,3 +1,4 @@
+import {queuePush} from './push.mjs';
 import {check} from './db.mjs';
 import {count,release} from './requests.mjs';
 import {string} from './members.mjs';
@@ -6,7 +7,7 @@ import {string} from './members.mjs';
 export const participantSQL=(r='r',person='p')=>`(${r}.owner=${person}.id OR EXISTS(
  SELECT 1 FROM jsonb_array_elements(COALESCE(${r}.details->'participants','[]'::jsonb)) t
  WHERE t->>'external' IS DISTINCT FROM 'true' AND lower(t->>'email')=lower(${person}.email)))`;
-export const studioReads=['studioHistory','studioPhoto'];
+export const studioReads=['studioPulse','studioHistory','studioPhoto'];
 export const studioActions=[...studioReads,'studioCheckin','studioCheckout','studioReport'];
 const id=v=>count(v,2147483647);
 const validPhoto=photo=>typeof photo==='string' && photo.length<=48000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo) && Buffer.from(photo.split(',')[1],'base64').subarray(0,3).equals(Buffer.from([255,216,255]));
@@ -15,6 +16,11 @@ async function expected(db,request){
 }
 export async function studioAction(db,user,data){
  const action=data.action;
+ if(action==='studioPulse'){
+  const row=await db.one(`SELECT r.ends,r.status,(SELECT json_agg(json_build_object('name',v.name,'left',a.checked_out is not null) ORDER BY a.checked_in) FROM studio_attendance a JOIN people v ON v.id=a.person WHERE a.request=r.id) AS present
+    FROM requests r JOIN people p ON p.id=$2 WHERE r.id=$1 AND r.kind='Studio' AND ${participantSQL()}`,[id(data.id),user.id]);
+  check(row);return row;
+ }
  if(action==='studioHistory')return studioHistory(db,user,data.members);
  if(action==='studioPhoto'){
   check(user.president);
@@ -34,16 +40,19 @@ export async function studioAction(db,user,data){
  if(action==='studioCheckin'){
   check(!a,'Your check-in has already been recorded.',409);
   await db.all('INSERT INTO studio_attendance(request,person,checked_in) VALUES($1,$2,$3)',[r.id,user.id,r.actual]);
-  return {message:'Check-in recorded.'};
+  await db.all('INSERT INTO productions(request,stage) VALUES($1,1) ON CONFLICT(request) DO UPDATE SET stage=greatest(productions.stage,1)',[r.id]);
+  await queuePush(db,user.id,r.id,null,{title:'Forgot to check out?',body:'Please confirm your departure in Studio mode.',url:'/dashboard',reminder:true,departure:true,expires:+r.ends+3600000},new Date(+r.ends+120000));
+  return {wake:r.id,message:'Check-in recorded.'};
  }
  if(action==='studioCheckout'){
   check(a&&!a.checked_out,'Check in first, or refresh if you have already checked out.',409);
   await db.all('UPDATE studio_attendance SET checked_out=$3 WHERE request=$1 AND person=$2',[r.id,user.id,r.actual]);
   if(user.id!==r.owner||r.closed_at)return {message:'Your check-out has been recorded.'};
   await db.all('UPDATE studio_sessions SET closed_at=$2,closed_by=$3 WHERE request=$1',[r.id,r.actual,user.id]);
+  await db.all('INSERT INTO productions(request,stage) VALUES($1,2) ON CONFLICT(request) DO UPDATE SET stage=greatest(productions.stage,2)',[r.id]);
   if(r.actual<r.ends){
    const saved=await db.one('UPDATE requests SET ends=GREATEST(starts+interval \'1 millisecond\',$2::timestamptz),revision=revision+1 WHERE id=$1 RETURNING revision',[r.id,r.actual]);
-   await db.all("DELETE FROM jobs WHERE request=$1 AND (kind='reminder' OR (kind='push' AND payload->>'reminder'='true'))",[r.id]);
+   await db.all("DELETE FROM jobs WHERE request=$1 AND payload->>'departure' IS DISTINCT FROM 'true' AND (kind='reminder' OR (kind='push' AND payload->>'reminder'='true'))",[r.id]);
    await db.all('DELETE FROM notifications WHERE request=$1 AND created_at>now()',[r.id]);
    await db.all("INSERT INTO jobs(kind,request,revision) VALUES('calendar',$1,$2)",[r.id,saved.revision]);
    await release(db,r);

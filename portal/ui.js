@@ -20,7 +20,27 @@ const paths={
   download:'M4 17v4h16v-4M12 3v13l-5-5m5 5 5-5'
 };
 export const icon=k=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
-export const logo=`<a href="/" class="logo"><img src="/assets/rdl-nav-270.v1.webp" srcset="/assets/rdl-nav-270.v1.webp 2x, /assets/10171a2c5898.png 4x" alt="Radio Dauphine London home"></a>`;
+// Preserve the original artwork: each concentric arc is isolated, not redrawn.
+const logoRingClip=(id,outer,inner)=>`<clipPath id="rdl-logo-${id}"><path clip-rule="evenodd" d="M${147+outer} 130.5 A${outer} ${outer} 0 1 0 ${147-outer} 130.5 A${outer} ${outer} 0 1 0 ${147+outer} 130.5 Z M${147+inner} 130.5 A${inner} ${inner} 0 1 0 ${147-inner} 130.5 A${inner} ${inner} 0 1 0 ${147+inner} 130.5 Z"/></clipPath>`;
+const logoRings=()=>['outer','middle','inner'].map(r=>`<g class="rdl-logo-orbit rdl-logo-${r}"><g clip-path="url(#rdl-logo-${r})"><use href="#rdl-logo-art" clip-path="url(#rdl-logo-symbol)"/></g></g>`).join('');
+export const logo=`<a href="/" class="logo" aria-label="Radio Dauphine London home"><svg class="rdl-animated-logo" viewBox="0 0 534 280" width="534" height="280" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <image id="rdl-logo-art" href="/assets/10171a2c5898.png" width="534" height="280"/>
+ <clipPath id="rdl-logo-symbol"><rect width="232" height="280"/></clipPath>
+ <clipPath id="rdl-logo-dot"><rect x="113" y="95" width="69" height="71"/></clipPath>
+ <clipPath id="rdl-logo-wordmark"><rect x="232" width="302" height="280"/></clipPath>
+ ${logoRingClip('outer',128,107)}${logoRingClip('middle',98,78)}${logoRingClip('inner',69,47)}
+ <linearGradient id="rdl-logo-sharp" gradientUnits="userSpaceOnUse" x1="230" x2="246" y1="0" y2="0"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+ <linearGradient id="rdl-logo-soft" gradientUnits="userSpaceOnUse" x1="230" x2="246" y1="0" y2="0"><stop stop-color="black"/><stop offset="1" stop-color="white"/></linearGradient>
+ <mask id="rdl-logo-front-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="534" height="280"><rect width="534" height="280" fill="url(#rdl-logo-sharp)"/></mask>
+ <mask id="rdl-logo-back-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="534" height="280"><rect width="534" height="280" fill="url(#rdl-logo-soft)"/></mask>
+ <filter id="rdl-logo-defocus" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="4.8"/></filter>
+</defs>
+<g mask="url(#rdl-logo-front-mask)">${logoRings()}</g>
+<g mask="url(#rdl-logo-back-mask)" opacity=".38"><g filter="url(#rdl-logo-defocus)">${logoRings()}</g></g>
+<use href="#rdl-logo-art" clip-path="url(#rdl-logo-dot)"/>
+<use href="#rdl-logo-art" clip-path="url(#rdl-logo-wordmark)"/>
+</svg></a>`;
 export const london=(date,opts)=>new Date(date).toLocaleString('en-GB',{...opts,timeZone:'Europe/London'});
 export const day=d=>london(d,{year:'numeric',month:'2-digit',day:'2-digit'}).split('/').reverse().join('-');
 export const time=d=>london(d,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});

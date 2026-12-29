@@ -12,6 +12,12 @@ const offered=new Set();
 const root=$('#app'),dialog=$('dialog');
 const demo=location.pathname==='/portal/preview.html';
 const query=new URLSearchParams(location.search);
+// Use the same explicit motion preference as the public site, while respecting the OS by default.
+try{
+ if(query.get('animations')==='on')localStorage.setItem('rdl-animations','on');
+ if(query.get('animations')==='auto')localStorage.removeItem('rdl-animations');
+ if(localStorage.getItem('rdl-animations')==='on')document.documentElement.dataset.rdlLogoMotion='full';
+}catch{if(query.get('animations')==='on')document.documentElement.dataset.rdlLogoMotion='full';}
 const notificationRoutes=new Set(['/dashboard','/dashboard?chat=1','/requests','/appointments','/equipment','/bookings','/notifications','/announcements']);
 const afterLogin=notificationRoutes.has(location.pathname+location.search)?location.pathname+location.search:'/dashboard';
 const demoRole=query.get('view')==='member'?'member':'president';
